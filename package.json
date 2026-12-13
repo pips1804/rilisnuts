@@ -1,15 +1,20 @@
 {
-  "name": "next-app-tmp",
+  "name": "acumatica-release-notes",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --test src/lib/__tests__/formatters.test.ts src/lib/__tests__/auth.test.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.7",
+    "lucide-react": "^1.91.0",
     "next": "16.5.1",
+    "next-themes": "^0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -21,6 +26,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }
