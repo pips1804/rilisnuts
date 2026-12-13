@@ -242,11 +242,11 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
                       className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <FileText className="h-3 w-3 text-[var(--fg-subtle)]" />
-                        <span className="font-mono text-xs font-semibold text-[var(--fg)]">
+                        <FileText className="h-3 w-3 shrink-0 text-[var(--fg-subtle)]" />
+                        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--fg)]">
                           {c.case_number}
                         </span>
-                        <span className="text-xs font-medium text-[var(--fg)]">
+                        <span className="break-words [overflow-wrap:anywhere] text-xs font-medium text-[var(--fg)]">
                           {c.title}
                         </span>
                         {c.report_id && (
@@ -255,11 +255,11 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 line-clamp-2 text-xs text-[var(--fg-muted)]">
+                      <p className="mt-1.5 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-muted)]">
                         <span className="font-medium text-[var(--fg)]">Root Cause:</span>{" "}
                         {c.root_cause}
                       </p>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-[var(--fg-muted)]">
+                      <p className="mt-0.5 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-muted)]">
                         <span className="font-medium text-[var(--fg)]">Fixes:</span>{" "}
                         {c.fixes}
                       </p>

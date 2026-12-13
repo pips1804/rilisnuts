@@ -497,7 +497,7 @@ export function JOReadyClient() {
           ) : (
             <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
               <p className="micro-label mb-3">Markdown Summary Preview</p>
-              <pre className="max-h-[55vh] overflow-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[var(--fg)]">
+              <pre className="max-h-[55vh] overflow-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg)]">
                 {formatDateRangeAsMarkdown(rangeNotes)}
               </pre>
             </section>

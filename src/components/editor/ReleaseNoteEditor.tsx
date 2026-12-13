@@ -1150,15 +1150,15 @@ function ReleaseNoteEditorForm({
                         key={sc.id}
                         className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="break-words [overflow-wrap:anywhere] font-mono font-semibold">
                             {sc.case_number} — {sc.title}
                           </span>
-                          <span className="font-mono text-[10px] text-[var(--fg-subtle)]">
+                          <span className="shrink-0 font-mono text-[10px] text-[var(--fg-subtle)]">
                             {sc.client_name} · {sc.release_date}
                           </span>
                         </div>
-                        <p className="mt-1 text-[var(--fg-muted)]">
+                        <p className="mt-1 break-words [overflow-wrap:anywhere] text-[var(--fg-muted)]">
                           <strong>Fixes:</strong> {sc.fixes}
                         </p>
                       </div>
@@ -1868,7 +1868,7 @@ function ReleaseNoteEditorForm({
               </div>
             </div>
 
-            <pre className="max-h-[60vh] overflow-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[var(--fg)]">
+            <pre className="max-h-[60vh] overflow-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg)]">
               {gcPreviewText}
             </pre>
 

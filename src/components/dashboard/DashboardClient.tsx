@@ -16,9 +16,11 @@ import {
   ExternalLink,
   Filter,
   FolderOpen,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -67,6 +69,8 @@ export function DashboardClient() {
   const [noteToDelete, setNoteToDelete] = useState<ReleaseNoteFull | null>(null);
   const [expandedChangelogs, setExpandedChangelogs] = useState<Record<string, boolean>>({});
   const [copyMenuNoteId, setCopyMenuNoteId] = useState<string | null>(null);
+  const [actionMenuNoteId, setActionMenuNoteId] = useState<string | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [clientSort, setClientSort] = useState<"notes" | "recent" | "name">("notes");
 
@@ -271,6 +275,12 @@ export function DashboardClient() {
     devFilter !== "all" ||
     datePreset !== "all";
 
+  const activeExtraFilterCount =
+    (devFilter !== "all" ? 1 : 0) +
+    (paramStatus !== "draft" && statusFilter !== "all" ? 1 : 0) +
+    (environment !== "all" ? 1 : 0) +
+    (datePreset !== "all" ? 1 : 0);
+
   const clearFilters = () => {
     setInlineSearch("");
     setEnvironment("all");
@@ -309,7 +319,7 @@ export function DashboardClient() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <Link
               href="/jo-ready"
               className="pressable inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--fg)] hover:border-[var(--border-strong)]"
@@ -699,7 +709,7 @@ export function DashboardClient() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
             <Link
               href="/jo-ready"
               className="pressable inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--fg)] hover:border-[var(--border-strong)]"
@@ -719,24 +729,53 @@ export function DashboardClient() {
       )}
 
       {/* Filter Bar */}
-      <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-0 w-full sm:min-w-[210px] sm:flex-1">
+      <section className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5">
+        <div className="flex items-center gap-2 md:flex-wrap md:gap-2.5">
+          <div className="relative min-w-0 flex-1 md:min-w-[210px]">
             <Filter className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fg-subtle)]" />
             <input
               type="text"
               value={inlineSearch}
               onChange={(e) => setInlineSearch(e.target.value)}
-              placeholder="Filter feed by Case #, Report ID, Root Cause, Fixes..."
-              className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] pr-3 pl-8 text-xs text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--border-strong)] focus:outline-none"
+              placeholder="Filter by Case #, Report ID, Fixes..."
+              className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] pr-8 pl-8 text-xs text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--border-strong)] focus:outline-none"
             />
+            {inlineSearch && (
+              <button
+                type="button"
+                onClick={() => setInlineSearch("")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--fg-subtle)] hover:text-[var(--fg)]"
+                aria-label="Clear search filter"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            className={`pressable inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium md:hidden ${
+              mobileFiltersOpen || activeExtraFilterCount > 0
+                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                : "border-[var(--border)] bg-[var(--card)] text-[var(--fg-muted)]"
+            }`}
+            aria-expanded={mobileFiltersOpen}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filters</span>
+            {activeExtraFilterCount > 0 && (
+              <span className="rounded-full bg-[var(--bg)]/20 px-1.5 py-0.5 font-mono text-[10px] leading-none">
+                {activeExtraFilterCount}
+              </span>
+            )}
+          </button>
 
           <select
             value={devFilter}
             onChange={(e) => setDevFilter(e.target.value)}
             aria-label="Filter by Developer"
-            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] focus:border-[var(--border-strong)] focus:outline-none"
+            className="hidden h-8 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] focus:border-[var(--border-strong)] focus:outline-none md:block"
           >
             <option value="all">All Devs</option>
             {developers.map((dev) => (
@@ -747,7 +786,7 @@ export function DashboardClient() {
           </select>
 
           {paramStatus !== "draft" && (
-            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
+            <div className="hidden rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 md:inline-flex">
               {(["all", "published", "draft"] as const).map((st) => (
                 <button
                   key={st}
@@ -773,7 +812,7 @@ export function DashboardClient() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-[11px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+              className="hidden h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-[11px] text-[var(--fg-muted)] hover:text-[var(--fg)] md:inline-flex"
             >
               <X className="h-3 w-3" />
               Reset
@@ -781,64 +820,154 @@ export function DashboardClient() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="micro-label mr-1">Env:</span>
-            {["all", "Prod", "Sandbox", "On Prem", "Demo"].map((env) => (
-              <button
-                key={env}
-                type="button"
-                onClick={() => setEnvironment(env)}
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                  environment === env
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border-[var(--border)] bg-[var(--card)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
-                }`}
-              >
-                {env === "all" ? "All" : env}
-              </button>
-            ))}
+        {/* Active extra filter summary chips on mobile when drawer is collapsed */}
+        {!mobileFiltersOpen && activeExtraFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 md:hidden">
+            {devFilter !== "all" && (
+              <span className="rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-muted)]">
+                Dev: {devFilter}
+              </span>
+            )}
+            {paramStatus !== "draft" && statusFilter !== "all" && (
+              <span className="rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[10px] capitalize text-[var(--fg-muted)]">
+                {statusFilter}
+              </span>
+            )}
+            {environment !== "all" && (
+              <span className="rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-muted)]">
+                Env: {environment}
+              </span>
+            )}
+            {datePreset !== "all" && (
+              <span className="rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-muted)]">
+                Date: {datePreset.toUpperCase()}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[var(--fg-muted)] underline underline-offset-2"
+            >
+              Reset
+            </button>
           </div>
+        )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="micro-label mr-1">Date:</span>
-            {(
-              [
-                { id: "all", label: "All Time" },
-                { id: "today", label: "Today" },
-                { id: "7d", label: "7D" },
-                { id: "30d", label: "30D" },
-                { id: "custom", label: "Range" },
-              ] as const
-            ).map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => setDatePreset(preset.id)}
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                  datePreset === preset.id
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border-[var(--border)] bg-[var(--card)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
-                }`}
+        {/* Secondary filters: collapsible on mobile, always expanded on md+ */}
+        <div
+          className="collapse-grid md:!grid-rows-[1fr] md:!opacity-100"
+          data-open={mobileFiltersOpen ? "true" : "false"}
+        >
+          <div className="collapse-grid-inner space-y-2.5">
+            {/* Mobile-only Dev + Status row */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 md:hidden">
+              <select
+                value={devFilter}
+                onChange={(e) => setDevFilter(e.target.value)}
+                aria-label="Filter by Developer (mobile)"
+                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] focus:border-[var(--border-strong)] focus:outline-none"
               >
-                {preset.label}
-              </button>
-            ))}
-            {datePreset === "custom" && (
-              <div className="animate-scale-in flex items-center gap-1.5">
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="h-7 rounded border border-[var(--border)] bg-[var(--card)] px-2 font-mono text-[11px]"
-                />
-                <span className="text-[11px] text-[var(--fg-subtle)]">to</span>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="h-7 rounded border border-[var(--border)] bg-[var(--card)] px-2 font-mono text-[11px]"
-                />
+                <option value="all">All Devs</option>
+                {developers.map((dev) => (
+                  <option key={dev.id} value={dev.name}>
+                    Dev: {dev.name}
+                  </option>
+                ))}
+              </select>
+
+              {paramStatus !== "draft" && (
+                <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
+                  {(["all", "published", "draft"] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                        statusFilter === st
+                          ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                          : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="micro-label mr-1">Env:</span>
+                {["all", "Prod", "Sandbox", "On Prem", "Demo"].map((env) => (
+                  <button
+                    key={env}
+                    type="button"
+                    onClick={() => setEnvironment(env)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      environment === env
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "border-[var(--border)] bg-[var(--card)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    {env === "all" ? "All" : env}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="micro-label mr-1">Date:</span>
+                {(
+                  [
+                    { id: "all", label: "All Time" },
+                    { id: "today", label: "Today" },
+                    { id: "7d", label: "7D" },
+                    { id: "30d", label: "30D" },
+                    { id: "custom", label: "Range" },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setDatePreset(preset.id)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      datePreset === preset.id
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "border-[var(--border)] bg-[var(--card)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+                {datePreset === "custom" && (
+                  <div className="animate-scale-in flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      className="h-7 rounded border border-[var(--border)] bg-[var(--card)] px-2 font-mono text-[11px]"
+                    />
+                    <span className="text-[11px] text-[var(--fg-subtle)]">to</span>
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      className="h-7 rounded border border-[var(--border)] bg-[var(--card)] px-2 font-mono text-[11px]"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex justify-end border-t border-[var(--border)] pt-2 md:hidden">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-[11px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                >
+                  <X className="h-3 w-3" />
+                  Reset All Filters
+                </button>
               </div>
             )}
           </div>
@@ -913,132 +1042,146 @@ export function DashboardClient() {
         </div>
       ) : (
         <div className="space-y-4">
-          {notes.map((note, idx) => (
+          {notes.map((note, idx) => {
+            const canPromoteProd =
+              note.instances.some((inst) =>
+                /sandbox|demo|uat|test/i.test(inst.label)
+              ) && !note.instances.some((inst) => /prod/i.test(inst.label));
+
+            return (
             <article
               key={note.id}
               style={{ animationDelay: `${Math.min(idx, 6) * 35}ms` }}
-              className="animate-fade-up rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-sm"
+              className="animate-fade-up rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-sm sm:p-5"
             >
               {/* Card Header */}
-              <div className="flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex flex-wrap items-center gap-1">
-                    {(note.clients?.length ? note.clients : [note.client]).map(
-                      (cl, cIdx) => (
-                        <React.Fragment key={cl.id}>
-                          {cIdx > 0 && (
-                            <span className="font-mono text-[11px] text-[var(--fg-subtle)]">
-                              +
-                            </span>
-                          )}
-                          <Link
-                            href={`/?client=${cl.id}`}
-                            className="rounded-md bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-fg)]"
-                          >
-                            {cl.name}
-                          </Link>
-                        </React.Fragment>
-                      )
+              <div className="flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-3.5 sm:pb-4 md:flex-row md:items-center">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {(note.clients?.length ? note.clients : [note.client]).map(
+                        (cl, cIdx) => (
+                          <React.Fragment key={cl.id}>
+                            {cIdx > 0 && (
+                              <span className="font-mono text-[11px] text-[var(--fg-subtle)]">
+                                +
+                              </span>
+                            )}
+                            <Link
+                              href={`/?client=${cl.id}`}
+                              className="rounded-md bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-fg)]"
+                            >
+                              {cl.name}
+                            </Link>
+                          </React.Fragment>
+                        )
+                      )}
+                    </div>
+
+                    <span className="font-mono text-xs text-[var(--fg-muted)]">
+                      {formatGCDate(note.release_date)}
+                    </span>
+
+                    {note.status === "draft" && (
+                      <span className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--fg)]">
+                        Draft
+                      </span>
                     )}
                   </div>
 
-                  <span className="font-mono text-xs text-[var(--fg-muted)]">
-                    {formatGCDate(note.release_date)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {note.instances.map((inst) => (
+                      <a
+                        key={inst.id}
+                        href={inst.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-0.5 font-medium text-[var(--fg)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
+                        title={`Open ${inst.label}: ${inst.url}`}
+                      >
+                        {inst.label}
+                        <ExternalLink className="h-2.5 w-2.5 text-[var(--fg-subtle)]" />
+                      </a>
+                    ))}
 
-                  <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                    {note.acu_version}
-                  </span>
-
-                  {note.instances.map((inst) => (
-                    <a
-                      key={inst.id}
-                      href={inst.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium text-[var(--fg)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
-                      title={`Open ${inst.label}: ${inst.url}`}
-                    >
-                      {inst.label}
-                      <ExternalLink className="h-2.5 w-2.5 text-[var(--fg-subtle)]" />
-                    </a>
-                  ))}
-
-                  <span className="font-mono text-[11px] text-[var(--fg-subtle)]">
-                    Dev: <strong className="text-[var(--fg)]">{note.dev_name}</strong>
-                  </span>
-
-                  {note.status === "draft" && (
-                    <span className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--fg)]">
-                      Draft
+                    <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[var(--fg-muted)]">
+                      {note.acu_version}
                     </span>
-                  )}
+
+                    <span className="font-mono text-[var(--fg-subtle)]">
+                      Dev: <strong className="text-[var(--fg)]">{note.dev_name}</strong>
+                    </span>
+                  </div>
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="relative flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyGC(note, defaultGCFormat)}
-                      className="pressable inline-flex items-center gap-1.5 rounded-l-lg bg-[var(--accent)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-fg)] hover:opacity-90"
+                <div className="flex items-center justify-between gap-1.5 sm:justify-end">
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionMenuNoteId(null);
+                          handleCopyGC(note, defaultGCFormat);
+                        }}
+                        className="pressable inline-flex items-center gap-1.5 rounded-l-lg bg-[var(--accent)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-fg)] hover:opacity-90"
+                      >
+                        <Copy className="h-3 w-3" />
+                        Copy for GC
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionMenuNoteId(null);
+                          setCopyMenuNoteId(
+                            copyMenuNoteId === note.id ? null : note.id
+                          );
+                        }}
+                        aria-label="Choose GC format"
+                        className="pressable inline-flex items-center rounded-r-lg border-l border-[var(--accent-fg)]/20 bg-[var(--accent)] px-1.5 py-1.5 text-[11px] text-[var(--accent-fg)] hover:opacity-90"
+                      >
+                        <ChevronDown className="h-3 w-3" />
+                      </button>
+
+                      {copyMenuNoteId === note.id && (
+                        <div className="animate-scale-in absolute top-full left-0 z-20 mt-1 w-40 origin-top-left overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg sm:right-0 sm:left-auto sm:origin-top-right">
+                          {(
+                            [
+                              { id: "viber", label: "Viber (*Bold*)" },
+                              { id: "markdown", label: "Teams / TG (**Bold**)" },
+                              { id: "plain", label: "Plain Text" },
+                            ] as const
+                          ).map((fmt) => (
+                            <button
+                              key={fmt.id}
+                              type="button"
+                              onClick={() => handleCopyGC(note, fmt.id)}
+                              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
+                            >
+                              <span>{fmt.label}</span>
+                              {defaultGCFormat === fmt.id && (
+                                <span className="font-mono text-[10px] text-[var(--fg-subtle)]">
+                                  DEF
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <Link
+                      href={`/notes/${note.id}/edit`}
+                      className="pressable inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
                     >
-                      <Copy className="h-3 w-3" />
-                      Copy for GC
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCopyMenuNoteId(copyMenuNoteId === note.id ? null : note.id)
-                      }
-                      aria-label="Choose GC format"
-                      className="pressable inline-flex items-center rounded-r-lg border-l border-[var(--accent-fg)]/20 bg-[var(--accent)] px-1.5 py-1.5 text-[11px] text-[var(--accent-fg)] hover:opacity-90"
-                    >
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
+                      <Pencil className="h-3 w-3" />
+                      Edit
+                    </Link>
 
-                    {copyMenuNoteId === note.id && (
-                      <div className="animate-scale-in absolute top-full right-0 z-20 mt-1 w-40 origin-top-right overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg">
-                        {(
-                          [
-                            { id: "viber", label: "Viber (*Bold*)" },
-                            { id: "markdown", label: "Teams / TG (**Bold**)" },
-                            { id: "plain", label: "Plain Text" },
-                          ] as const
-                        ).map((fmt) => (
-                          <button
-                            key={fmt.id}
-                            type="button"
-                            onClick={() => handleCopyGC(note, fmt.id)}
-                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
-                          >
-                            <span>{fmt.label}</span>
-                            {defaultGCFormat === fmt.id && (
-                              <span className="font-mono text-[10px] text-[var(--fg-subtle)]">
-                                DEF
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <Link
-                    href={`/notes/${note.id}/edit`}
-                    className="pressable inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    Edit
-                  </Link>
-
-                  {note.instances.some((inst) =>
-                    /sandbox|demo|uat|test/i.test(inst.label)
-                  ) &&
-                    !note.instances.some((inst) => /prod/i.test(inst.label)) && (
+                    {canPromoteProd && (
                       <Link
                         href={`/notes/new?duplicate=${note.id}&promote=prod`}
-                        className="pressable inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg)] hover:border-[var(--fg)]"
+                        className="pressable hidden items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg)] hover:border-[var(--fg)] sm:inline-flex"
                         title="Promote this Sandbox deployment to Prod for today"
                       >
                         Promote
@@ -1047,23 +1190,76 @@ export function DashboardClient() {
                       </Link>
                     )}
 
-                  <Link
-                    href={`/notes/new?duplicate=${note.id}`}
-                    className="pressable inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
-                    title="Duplicate note"
-                  >
-                    <CopyPlus className="h-3 w-3" />
-                    Duplicate
-                  </Link>
+                    <Link
+                      href={`/notes/new?duplicate=${note.id}`}
+                      className="pressable hidden items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)] sm:inline-flex"
+                      title="Duplicate note"
+                    >
+                      <CopyPlus className="h-3 w-3" />
+                      Duplicate
+                    </Link>
 
-                  <button
-                    type="button"
-                    onClick={() => setNoteToDelete(note)}
-                    className="pressable inline-flex items-center justify-center rounded-lg border border-[var(--border)] p-1.5 text-[var(--fg-subtle)] hover:border-red-500/40 hover:text-red-500"
-                    aria-label="Delete release note"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setNoteToDelete(note)}
+                      className="pressable hidden items-center justify-center rounded-lg border border-[var(--border)] p-1.5 text-[var(--fg-subtle)] hover:border-red-500/40 hover:text-red-500 sm:inline-flex"
+                      aria-label="Delete release note"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Mobile Overflow Actions Menu */}
+                  <div className="relative sm:hidden">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCopyMenuNoteId(null);
+                        setActionMenuNoteId(
+                          actionMenuNoteId === note.id ? null : note.id
+                        );
+                      }}
+                      className="pressable inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
+                      aria-label="More note actions"
+                      aria-expanded={actionMenuNoteId === note.id}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+
+                    {actionMenuNoteId === note.id && (
+                      <div className="animate-scale-in absolute top-full right-0 z-20 mt-1 w-44 origin-top-right overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] py-1 shadow-lg">
+                        {canPromoteProd && (
+                          <Link
+                            href={`/notes/new?duplicate=${note.id}&promote=prod`}
+                            onClick={() => setActionMenuNoteId(null)}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface)]"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                            Promote → Prod
+                          </Link>
+                        )}
+                        <Link
+                          href={`/notes/new?duplicate=${note.id}`}
+                          onClick={() => setActionMenuNoteId(null)}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-[var(--fg-muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5" />
+                          Duplicate Note
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionMenuNoteId(null);
+                            setNoteToDelete(note);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Note
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1072,26 +1268,26 @@ export function DashboardClient() {
                 {note.cases.map((c, idx) => (
                   <div
                     key={c.id ?? `${note.id}-case-${idx}`}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
+                    className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-mono text-xs font-semibold text-[var(--fg)]">
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--fg)]">
                           {c.case_number}
                         </span>
-                        <span className="text-sm font-medium text-[var(--fg)]">
+                        <span className="break-words [overflow-wrap:anywhere] text-sm font-medium text-[var(--fg)]">
                           {c.title}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex max-w-full flex-wrap items-center gap-1.5">
                         {c.report_id && (
-                          <span className="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                          <span className="max-w-full break-words [overflow-wrap:anywhere] rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
                             Report: {c.report_id}
                           </span>
                         )}
                         {c.report_name && (
-                          <span className="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[11px] text-[var(--fg-muted)]">
+                          <span className="max-w-full break-words [overflow-wrap:anywhere] rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[11px] text-[var(--fg-muted)]">
                             {c.report_name}
                           </span>
                         )}
@@ -1099,22 +1295,22 @@ export function DashboardClient() {
                     </div>
 
                     <div className="mt-3 grid gap-2.5 text-xs leading-relaxed">
-                      <div>
+                      <div className="min-w-0">
                         <span className="micro-label mr-2">Root Cause</span>
-                        <p className="mt-0.5 whitespace-pre-wrap text-[var(--fg-muted)]">
+                        <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg-muted)]">
                           {c.root_cause}
                         </p>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="micro-label mr-2">Fixes</span>
-                        <p className="mt-0.5 whitespace-pre-wrap text-[var(--fg)]">
+                        <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg)]">
                           {c.fixes}
                         </p>
                       </div>
                       {c.notes && (
-                        <div>
+                        <div className="min-w-0">
                           <span className="micro-label mr-2">Notes</span>
-                          <p className="mt-0.5 whitespace-pre-wrap text-[var(--fg-muted)]">
+                          <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg-muted)]">
                             {c.notes}
                           </p>
                         </div>
@@ -1136,9 +1332,9 @@ export function DashboardClient() {
                         className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
                             <span className="micro-label">Customization</span>
-                            <span className="font-medium text-[var(--fg)]">
+                            <span className="break-words [overflow-wrap:anywhere] font-medium text-[var(--fg)]">
                               {cu.customization_name}
                             </span>
                             <span className="font-mono text-[11px] text-[var(--fg-muted)]">
@@ -1187,7 +1383,12 @@ export function DashboardClient() {
                                     )}
                                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--fg-muted)]">
                                       {entry.changes.map((item, bIdx) => (
-                                        <li key={bIdx}>{item}</li>
+                                        <li
+                                          key={bIdx}
+                                          className="break-words [overflow-wrap:anywhere]"
+                                        >
+                                          {item}
+                                        </li>
                                       ))}
                                     </ul>
                                   </div>
@@ -1202,7 +1403,8 @@ export function DashboardClient() {
                 </div>
               )}
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
 
