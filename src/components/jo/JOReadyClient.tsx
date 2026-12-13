@@ -34,6 +34,7 @@ import {
 import { formatGCDate } from "@/lib/gc-formatter";
 import { useAuth, useToast } from "@/components/Providers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LoadingBadge } from "@/components/ui/LoadingState";
 import type { JORow, ServiceNature, ServiceType } from "@/types/app";
 
 function getIsoOffset(daysOffset: number): string {
@@ -63,13 +64,14 @@ function createCustomRowId(): string {
 export function JOReadyClient() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const userId = user?.id ?? "";
   const [viewMode, setViewMode] = useState<"daily" | "range">("daily");
   const [selectedDate, setSelectedDate] = useState(() => getIsoOffset(0));
   const [rowsByDate, setRowsByDate] = useState<Record<string, JORow[]>>({});
   const [descriptionByDate, setDescriptionByDate] = useState<Record<string, string>>({});
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [rowToDelete, setRowToDelete] = useState<JORow | null>(null);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Range Export State
@@ -82,7 +84,11 @@ export function JOReadyClient() {
     enabled: Boolean(userId),
   });
 
-  const { data: dayNotes = [], isLoading } = useQuery({
+  const {
+    data: dayNotes = [],
+    isLoading,
+    isFetching: isFetchingDay,
+  } = useQuery({
     queryKey: ["release-notes", userId, "jo-day", selectedDate],
     queryFn: () =>
       fetchReleaseNotes(userId, {
@@ -92,13 +98,17 @@ export function JOReadyClient() {
     enabled: Boolean(userId) && viewMode === "daily",
   });
 
-  const { data: savedDailyLog } = useQuery({
+  const { data: savedDailyLog, isLoading: loadingSavedLog } = useQuery({
     queryKey: ["jo-daily-log", userId, selectedDate],
     queryFn: () => fetchJODailyLog(userId, selectedDate),
     enabled: Boolean(userId) && viewMode === "daily",
   });
 
-  const { data: rangeNotes = [], isLoading: loadingRange } = useQuery({
+  const {
+    data: rangeNotes = [],
+    isLoading: loadingRange,
+    isFetching: isFetchingRange,
+  } = useQuery({
     queryKey: ["release-notes", userId, "jo-range", rangeFrom, rangeTo],
     queryFn: () =>
       fetchReleaseNotes(userId, {
@@ -107,6 +117,9 @@ export function JOReadyClient() {
       }),
     enabled: Boolean(userId) && viewMode === "range",
   });
+
+  const showDailyLoading = authLoading || isLoading || loadingSavedLog;
+  const showRangeLoading = authLoading || loadingRange;
 
   const saveLogMutation = useMutation({
     mutationFn: ({
@@ -426,6 +439,9 @@ export function JOReadyClient() {
                   {rangeNotes.length} note(s) ·{" "}
                   {rangeNotes.reduce((acc, n) => acc + n.cases.length, 0)} case(s)
                 </span>
+                {isFetchingRange && !showRangeLoading && (
+                  <LoadingBadge label="Updating..." />
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -468,8 +484,11 @@ export function JOReadyClient() {
             </div>
           </section>
 
-          {loadingRange ? (
-            <div className="h-48 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]" />
+          {showRangeLoading ? (
+            <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
+              <LoadingBadge label="Loading release notes for range..." />
+              <div className="skeleton-shimmer h-40 rounded-xl" />
+            </div>
           ) : rangeNotes.length === 0 ? (
             <div className="halftone-bg rounded-2xl border border-dashed border-[var(--border-strong)] p-10 text-center text-xs text-[var(--fg-muted)]">
               No release notes recorded between {formatGCDate(rangeFrom)} and{" "}
@@ -520,7 +539,10 @@ export function JOReadyClient() {
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isFetchingDay && !showDailyLoading && (
+                <LoadingBadge label="Syncing..." />
+              )}
               {saveLogMutation.isPending ? (
                 <span className="font-mono text-[11px] text-[var(--fg-subtle)]">
                   Saving...
@@ -618,8 +640,11 @@ export function JOReadyClient() {
             </div>
           </div>
 
-        {isLoading ? (
-          <div className="h-32 animate-pulse rounded-xl bg-[var(--surface)]" />
+        {showDailyLoading ? (
+          <div className="space-y-3 py-2">
+            <LoadingBadge label="Loading JO timesheet..." />
+            <div className="skeleton-shimmer h-36 rounded-xl border border-[var(--border)]" />
+          </div>
         ) : rows.length === 0 ? (
           <div className="halftone-bg rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center">
             <p className="text-sm font-medium">
@@ -775,11 +800,21 @@ export function JOReadyClient() {
                         {row.noteIds.length === 0 && (
                           <button
                             type="button"
-                            onClick={() =>
-                              setCurrentRows((prev) =>
-                                prev.filter((item) => item.id !== row.id)
-                              )
-                            }
+                            onClick={() => {
+                              const hasContent = Boolean(
+                                row.clientName.trim() ||
+                                  row.workDescription.trim() ||
+                                  row.startTime ||
+                                  row.endTime
+                              );
+                              if (!hasContent) {
+                                setCurrentRows((prev) =>
+                                  prev.filter((item) => item.id !== row.id)
+                                );
+                                return;
+                              }
+                              setRowToDelete(row);
+                            }}
                             className="rounded border border-[var(--border)] p-1.5 text-[var(--fg-subtle)] hover:text-red-500"
                             title="Remove custom row"
                           >
@@ -888,6 +923,28 @@ export function JOReadyClient() {
         pending={saveLogMutation.isPending}
         onCancel={() => setConfirmResetOpen(false)}
         onConfirm={handleResetFromNotes}
+      />
+
+      <ConfirmDialog
+        open={rowToDelete !== null}
+        title="Remove custom JO row?"
+        description="Remove this custom timesheet row from today's JO log."
+        details={
+          rowToDelete
+            ? `${rowToDelete.clientName || "Custom"} — ${rowToDelete.workDescription || "(No description)"}`
+            : undefined
+        }
+        confirmLabel="Remove Row"
+        destructive
+        onCancel={() => setRowToDelete(null)}
+        onConfirm={() => {
+          if (rowToDelete) {
+            setCurrentRows((prev) =>
+              prev.filter((item) => item.id !== rowToDelete.id)
+            );
+          }
+          setRowToDelete(null);
+        }}
       />
     </div>
   );

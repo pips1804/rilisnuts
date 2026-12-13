@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LoadingBadge } from "@/components/ui/LoadingState";
 import {
   deleteReleaseNote,
   fetchAppSettings,
@@ -51,7 +52,7 @@ export function DashboardClient() {
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const userId = user?.id ?? "";
 
   const [inlineSearch, setInlineSearch] = useState("");
@@ -77,6 +78,7 @@ export function DashboardClient() {
   const {
     data: clients = [],
     isLoading: isLoadingClients,
+    isFetching: isFetchingClients,
     isError: isClientsError,
     error: clientsError,
     refetch: refetchClients,
@@ -86,7 +88,7 @@ export function DashboardClient() {
     enabled: Boolean(userId),
   });
 
-  const { data: summaryNotes = [] } = useQuery({
+  const { data: summaryNotes = [], isLoading: isLoadingSummary } = useQuery({
     queryKey: ["release-notes", userId, "summary-counts"],
     queryFn: () => fetchReleaseNotes(userId, {}),
     enabled: Boolean(userId) && isDashboardMode,
@@ -188,7 +190,14 @@ export function DashboardClient() {
     return { from: undefined, to: undefined };
   }, [datePreset, dateFrom, dateTo]);
 
-  const { data: notes = [], isLoading, isError, error, refetch } = useQuery({
+  const {
+    data: notes = [],
+    isLoading,
+    isFetching: isFetchingNotes,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: [
       "release-notes",
       userId,
@@ -272,13 +281,22 @@ export function DashboardClient() {
     setDateTo("");
   };
 
+  const showDashboardLoading =
+    authLoading || isLoadingClients || (isDashboardMode && isLoadingSummary);
+  const showFeedLoading = authLoading || isLoading;
+
   if (isDashboardMode) {
     return (
       <div className="space-y-6">
         {/* Dashboard Header */}
         <section className="animate-fade-in flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end">
           <div>
-            <p className="micro-label">Workspace // Clients Overview</p>
+            <div className="flex items-center gap-2">
+              <p className="micro-label">Workspace // Clients Overview</p>
+              {isFetchingClients && !showDashboardLoading && (
+                <LoadingBadge label="Syncing..." />
+              )}
+            </div>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
               Clients Dashboard
             </h1>
@@ -291,7 +309,7 @@ export function DashboardClient() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/jo-ready"
               className="pressable inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--fg)] hover:border-[var(--border-strong)]"
@@ -313,21 +331,33 @@ export function DashboardClient() {
         <section className="animate-fade-up grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
             <p className="micro-label">Active Clients</p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
-              {clients.length}
-            </p>
+            {showDashboardLoading ? (
+              <div className="skeleton-shimmer mt-2 h-7 w-12 rounded-md" />
+            ) : (
+              <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
+                {clients.length}
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
             <p className="micro-label">Release Notes</p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
-              {totalNotesCount}
-            </p>
+            {showDashboardLoading ? (
+              <div className="skeleton-shimmer mt-2 h-7 w-14 rounded-md" />
+            ) : (
+              <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
+                {totalNotesCount}
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
             <p className="micro-label">Cases Logged</p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
-              {totalCasesCount}
-            </p>
+            {showDashboardLoading ? (
+              <div className="skeleton-shimmer mt-2 h-7 w-16 rounded-md" />
+            ) : (
+              <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
+                {totalCasesCount}
+              </p>
+            )}
           </div>
           <Link
             href="/?status=draft"
@@ -337,15 +367,19 @@ export function DashboardClient() {
               <p className="micro-label">Drafts</p>
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--fg-subtle)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--fg)]" />
             </div>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
-              {draftCount}
-            </p>
+            {showDashboardLoading ? (
+              <div className="skeleton-shimmer mt-2 h-7 w-10 rounded-md" />
+            ) : (
+              <p className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-[var(--fg)]">
+                {draftCount}
+              </p>
+            )}
           </Link>
         </section>
 
         {/* Client Search & Sort Controls */}
         <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-0 w-full sm:min-w-[220px] sm:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fg-subtle)]" />
             <input
               type="text"
@@ -394,14 +428,32 @@ export function DashboardClient() {
         </section>
 
         {/* Client Tiles Grid */}
-        {isLoadingClients ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((skeleton) => (
-              <div
-                key={skeleton}
-                className="h-44 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-              />
-            ))}
+        {showDashboardLoading ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <LoadingBadge label="Loading clients..." />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((skeleton) => (
+                <div
+                  key={skeleton}
+                  className="flex h-44 flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2">
+                      <div className="skeleton-shimmer h-5 w-32 rounded-md" />
+                      <div className="skeleton-shimmer h-3 w-44 rounded" />
+                    </div>
+                    <div className="skeleton-shimmer h-12 w-12 rounded-lg" />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <div className="skeleton-shimmer h-5 w-24 rounded" />
+                    <div className="skeleton-shimmer h-5 w-16 rounded" />
+                  </div>
+                  <div className="skeleton-shimmer h-4 w-full rounded" />
+                </div>
+              ))}
+            </div>
           </div>
         ) : isClientsError ? (
           <div className="animate-fade-in rounded-2xl border border-red-500/40 bg-red-500/10 p-6 text-center">
@@ -669,7 +721,7 @@ export function DashboardClient() {
       {/* Filter Bar */}
       <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[210px] flex-1">
+          <div className="relative min-w-0 w-full sm:min-w-[210px] sm:flex-1">
             <Filter className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fg-subtle)]" />
             <input
               type="text"
@@ -711,6 +763,10 @@ export function DashboardClient() {
                 </button>
               ))}
             </div>
+          )}
+
+          {isFetchingNotes && !showFeedLoading && (
+            <LoadingBadge label="Updating..." />
           )}
 
           {hasActiveFilters && (
@@ -790,13 +846,26 @@ export function DashboardClient() {
       </section>
 
       {/* Feed */}
-      {isLoading ? (
+      {showFeedLoading ? (
         <div className="space-y-4">
-          {[1, 2].map((skeleton) => (
+          <div className="flex items-center">
+            <LoadingBadge label="Loading release notes..." />
+          </div>
+          {[1, 2, 3].map((skeleton) => (
             <div
               key={skeleton}
-              className="h-44 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-            />
+              className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="skeleton-shimmer h-6 w-20 rounded-md" />
+                  <div className="skeleton-shimmer h-5 w-24 rounded-md" />
+                  <div className="skeleton-shimmer h-5 w-28 rounded-md" />
+                </div>
+                <div className="skeleton-shimmer h-7 w-36 rounded-lg" />
+              </div>
+              <div className="skeleton-shimmer h-24 rounded-xl" />
+            </div>
           ))}
         </div>
       ) : isError ? (

@@ -7,6 +7,7 @@ import { Search, Copy, ArrowUpRight, X, FileText } from "lucide-react";
 import { fetchAppSettings, fetchReleaseNotes } from "@/lib/queries";
 import { formatGCDate, formatReleaseNoteForGC } from "@/lib/gc-formatter";
 import { useAuth, useToast } from "@/components/Providers";
+import { LoadingBadge, LoadingSpinner } from "@/components/ui/LoadingState";
 import type { GCFormat, ReleaseNoteFull } from "@/types/app";
 
 interface CommandSearchProps {
@@ -21,7 +22,11 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
   const { user } = useAuth();
   const userId = user?.id ?? "";
 
-  const { data: notes = [], isLoading } = useQuery({
+  const {
+    data: notes = [],
+    isLoading,
+    isFetching,
+  } = useQuery({
     queryKey: ["release-notes", userId, "all-search"],
     queryFn: () => fetchReleaseNotes(userId, {}),
     enabled: Boolean(userId) && open,
@@ -139,20 +144,24 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />
+        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-3">
+          {isFetching && !isLoading ? (
+            <LoadingSpinner className="h-4 w-4 shrink-0 text-[var(--fg-muted)]" />
+          ) : (
+            <Search className="h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />
+          )}
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Case #, Report ID, Root Cause, Fixes, Client, or Acu Version..."
-            className="w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:outline-none"
+            placeholder="Search Case #, Report ID, Root Cause, Fixes..."
+            className="min-w-0 flex-1 bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleClose}
-            className="pressable rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fg-subtle)] hover:text-[var(--fg)]"
+            className="pressable hidden rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fg-subtle)] hover:text-[var(--fg)] sm:inline-block"
           >
             ESC
           </button>
@@ -168,8 +177,10 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
 
         <div className="max-h-[65vh] overflow-y-auto divide-y divide-[var(--border)]">
           {isLoading ? (
-            <div className="px-4 py-8 text-center text-xs text-[var(--fg-subtle)]">
-              Searching knowledge base...
+            <div className="space-y-3 p-4">
+              <LoadingBadge label="Searching knowledge base..." />
+              <div className="skeleton-shimmer h-16 rounded-xl" />
+              <div className="skeleton-shimmer h-16 rounded-xl" />
             </div>
           ) : matches.length === 0 ? (
             <div className="px-4 py-10 text-center">

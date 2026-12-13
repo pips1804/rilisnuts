@@ -45,6 +45,7 @@ import { parseLegacyReleaseNotes } from "@/lib/legacy-parser";
 import { formatGCDate, formatReleaseNoteForGC } from "@/lib/gc-formatter";
 import { useAuth, useToast } from "@/components/Providers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LoadingBadge } from "@/components/ui/LoadingState";
 import type { SessionUser } from "@/lib/auth";
 import type {
   AcumaticaVersionRow,
@@ -64,12 +65,13 @@ type PendingConfirmAction =
   | { kind: "delete-instance"; instance: ClientInstanceRow; clientName: string }
   | { kind: "delete-version"; version: AcumaticaVersionRow }
   | { kind: "delete-dev"; dev: DeveloperRow }
-  | { kind: "delete-snippet"; snippet: NoteSnippetRow };
+  | { kind: "delete-snippet"; snippet: NoteSnippetRow }
+  | { kind: "import-legacy"; noteCount: number; caseCount: number };
 
 export function AdminClient() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { user, setUser } = useAuth();
+  const { user, isLoading: authLoading, setUser } = useAuth();
   const userId = user?.id ?? "";
   const [activeTab, setActiveTab] = useState<AdminTab>("clients");
   const [confirmAction, setConfirmAction] = useState<PendingConfirmAction | null>(
@@ -77,23 +79,26 @@ export function AdminClient() {
   );
 
   // Queries
-  const { data: clients = [] } = useQuery({
+  const { data: clients = [], isLoading: loadingClients } = useQuery({
     queryKey: ["clients-with-counts", userId, "include-archived"],
     queryFn: () => fetchClientsWithCounts(userId, true),
     enabled: Boolean(userId),
   });
 
-  const { data: versions = [] } = useQuery({
+  const { data: versions = [], isLoading: loadingVersions } = useQuery({
     queryKey: ["acumatica-versions", userId],
     queryFn: () => fetchAcumaticaVersions(userId),
     enabled: Boolean(userId),
   });
 
-  const { data: developers = [] } = useQuery({
+  const { data: developers = [], isLoading: loadingDevelopers } = useQuery({
     queryKey: ["developers", userId],
     queryFn: () => fetchDevelopers(userId),
     enabled: Boolean(userId),
   });
+
+  const isBootstrappingAdmin =
+    authLoading || loadingClients || loadingVersions || loadingDevelopers;
 
   const { data: settings } = useQuery({
     queryKey: ["app-settings", userId],
@@ -541,14 +546,17 @@ export function AdminClient() {
       return importedCount;
     },
     onSuccess: (count) => {
+      setConfirmAction(null);
       invalidateAll();
       setParsedEntries([]);
       setSelectedImportIndices([]);
       setLegacyText("");
       toast(`Imported ${count} release note(s) to Supabase`);
     },
-    onError: (err) =>
-      toast(err instanceof Error ? err.message : "Import failed", "error"),
+    onError: (err) => {
+      setConfirmAction(null);
+      toast(err instanceof Error ? err.message : "Import failed", "error");
+    },
   });
 
   const filteredInstancesClients = useMemo(() => {
@@ -621,6 +629,14 @@ export function AdminClient() {
       </div>
 
       {/* 1. Clients Tab */}
+      {isBootstrappingAdmin ? (
+        <div className="space-y-4">
+          <LoadingBadge label="Loading workspace data..." />
+          <div className="skeleton-shimmer h-40 rounded-2xl border border-[var(--border)]" />
+          <div className="skeleton-shimmer h-56 rounded-2xl border border-[var(--border)]" />
+        </div>
+      ) : (
+        <>
       {activeTab === "clients" && (
         <div className="animate-fade-up space-y-5">
           <form
@@ -1046,7 +1062,7 @@ export function AdminClient() {
             }}
             className="flex flex-wrap items-end gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5"
           >
-            <div className="min-w-[240px] flex-1">
+            <div className="min-w-0 w-full sm:min-w-[240px] sm:flex-1">
               <label className="mb-1 block text-[11px] font-medium">
                 New Acumatica Build / Version
               </label>
@@ -1519,12 +1535,23 @@ export function AdminClient() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => importLegacyMutation.mutate()}
+                  onClick={() => {
+                    const totalCases = selectedImportIndices.reduce(
+                      (acc, idx) =>
+                        acc + (parsedEntries[idx]?.cases.length ?? 0),
+                      0
+                    );
+                    setConfirmAction({
+                      kind: "import-legacy",
+                      noteCount: selectedImportIndices.length,
+                      caseCount: totalCases,
+                    });
+                  }}
                   disabled={
                     importLegacyMutation.isPending ||
                     selectedImportIndices.length === 0
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--accent-fg)] disabled:opacity-50"
+                  className="pressable inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--accent-fg)] disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   {importLegacyMutation.isPending
@@ -1603,6 +1630,8 @@ export function AdminClient() {
           )}
         </div>
       )}
+        </>
+      )}
       <ConfirmDialog
         open={confirmAction !== null}
         title={
@@ -1616,7 +1645,9 @@ export function AdminClient() {
                   ? `Remove developer "${confirmAction.dev.name}"?`
                   : confirmAction?.kind === "delete-snippet"
                     ? `Delete snippet "${confirmAction.snippet.label}"?`
-                    : "Confirm action"
+                    : confirmAction?.kind === "import-legacy"
+                      ? `Import ${confirmAction.noteCount} release note(s)?`
+                      : "Confirm action"
         }
         description={
           confirmAction?.kind === "archive-client"
@@ -1629,7 +1660,9 @@ export function AdminClient() {
                   ? "Remove this developer from the quick-pick list."
                   : confirmAction?.kind === "delete-snippet"
                     ? "Permanently delete this reusable Root Cause / Fixes template."
-                    : ""
+                    : confirmAction?.kind === "import-legacy"
+                      ? "Publish the selected parsed legacy entries directly into your workspace database."
+                      : ""
         }
         details={
           confirmAction?.kind === "archive-client"
@@ -1642,7 +1675,9 @@ export function AdminClient() {
                   ? confirmAction.dev.name
                   : confirmAction?.kind === "delete-snippet"
                     ? confirmAction.snippet.label
-                    : undefined
+                    : confirmAction?.kind === "import-legacy"
+                      ? `${confirmAction.noteCount} release notes · ${confirmAction.caseCount} cases`
+                      : undefined
         }
         warning={
           confirmAction?.kind === "delete-instance"
@@ -1656,15 +1691,23 @@ export function AdminClient() {
                 : undefined
         }
         confirmLabel={
-          confirmAction?.kind === "archive-client" ? "Archive Client" : "Delete"
+          confirmAction?.kind === "archive-client"
+            ? "Archive Client"
+            : confirmAction?.kind === "import-legacy"
+              ? "Import Now"
+              : "Delete"
         }
-        destructive={confirmAction?.kind !== "archive-client"}
+        destructive={
+          confirmAction?.kind !== "archive-client" &&
+          confirmAction?.kind !== "import-legacy"
+        }
         pending={
           saveClientMutation.isPending ||
           removeInstanceMutation.isPending ||
           deleteVersionMutation.isPending ||
           deleteDevMutation.isPending ||
-          deleteSnippetMutation.isPending
+          deleteSnippetMutation.isPending ||
+          importLegacyMutation.isPending
         }
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
@@ -1685,6 +1728,8 @@ export function AdminClient() {
             deleteDevMutation.mutate(confirmAction.dev.id);
           } else if (confirmAction.kind === "delete-snippet") {
             deleteSnippetMutation.mutate(confirmAction.snippet.id);
+          } else if (confirmAction.kind === "import-legacy") {
+            importLegacyMutation.mutate();
           }
         }}
       />

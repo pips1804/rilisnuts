@@ -37,6 +37,7 @@ import { formatGCDate, formatReleaseNoteForGC } from "@/lib/gc-formatter";
 import { parseCaseHeaderInput } from "@/lib/legacy-parser";
 import { useAuth, useToast } from "@/components/Providers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LoadingBadge } from "@/components/ui/LoadingState";
 import type {
   AcumaticaVersionRow,
   AppSettingsRow,
@@ -207,8 +208,14 @@ export function ReleaseNoteEditor({ noteId }: { noteId?: string }) {
   if (isBootstrapping) {
     return (
       <div className="space-y-4">
-        <div className="h-10 w-48 animate-pulse rounded-lg bg-[var(--surface)]" />
-        <div className="h-96 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]" />
+        <div className="flex items-center justify-between">
+          <LoadingBadge label="Loading editor..." />
+        </div>
+        <div className="skeleton-shimmer h-10 w-56 rounded-lg" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="skeleton-shimmer h-96 rounded-2xl border border-[var(--border)] lg:col-span-7" />
+          <div className="skeleton-shimmer h-80 rounded-2xl border border-[var(--border)] lg:col-span-5" />
+        </div>
       </div>
     );
   }
@@ -364,8 +371,27 @@ function ReleaseNoteEditorForm({
   const [pendingRemove, setPendingRemove] = useState<
     | { kind: "case"; index: number; label: string }
     | { kind: "customization"; index: number; label: string }
+    | { kind: "discard-draft" }
+    | { kind: "leave-editor" }
     | null
   >(null);
+  const [hasEdited, setHasEdited] = useState(false);
+
+  const backHref = clientId ? `/?client=${clientId}` : "/";
+
+  const hasUnsavedWork =
+    hasEdited ||
+    (!noteId &&
+      Boolean(
+        duplicateId ||
+          cases.some(
+            (c) =>
+              c.case_number.trim() ||
+              c.title.trim() ||
+              c.root_cause.trim() ||
+              c.fixes.trim()
+          )
+      ));
 
   const { data: noteSnippets = [] } = useQuery({
     queryKey: ["note-snippets", userId],
@@ -503,6 +529,7 @@ function ReleaseNoteEditorForm({
   }, [availableInstances, instanceIds]);
 
   const handleClientChange = (nextClientId: string) => {
+    setHasEdited(true);
     setClientId(nextClientId);
     setAdditionalClientIds((prev) => prev.filter((id) => id !== nextClientId));
     setInstanceIds([]);
@@ -521,6 +548,7 @@ function ReleaseNoteEditorForm({
   };
 
   const toggleInstance = (id: string) => {
+    setHasEdited(true);
     setInstanceIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -698,6 +726,7 @@ function ReleaseNoteEditorForm({
   };
 
   const updateCase = (index: number, patch: Partial<CaseFormState>) => {
+    setHasEdited(true);
     setCases((prev) =>
       prev.map((item, i) => (i === index ? { ...item, ...patch } : item))
     );
@@ -775,13 +804,20 @@ function ReleaseNoteEditorForm({
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <Link
-            href={clientId ? `/?client=${clientId}` : "/"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+          <button
+            type="button"
+            onClick={() => {
+              if (hasUnsavedWork && !saveMutation.isPending) {
+                setPendingRemove({ kind: "leave-editor" });
+              } else {
+                router.push(backHref);
+              }
+            }}
+            className="pressable inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
             aria-label="Back to dashboard"
           >
             <ArrowLeft className="h-4 w-4" />
-          </Link>
+          </button>
           <div>
             <p className="micro-label">
               {noteId ? "Edit Release Note" : duplicateId ? "Duplicate / Promote" : "New Release Note"}
@@ -855,8 +891,8 @@ function ReleaseNoteEditorForm({
             </button>
             <button
               type="button"
-              onClick={clearLocalDraft}
-              className="rounded-md border border-[var(--border)] px-2.5 py-1 text-[var(--fg-muted)]"
+              onClick={() => setPendingRemove({ kind: "discard-draft" })}
+              className="rounded-md border border-[var(--border)] px-2.5 py-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
             >
               Discard
             </button>
@@ -1864,15 +1900,35 @@ function ReleaseNoteEditorForm({
             ? `Remove ${pendingRemove.label}?`
             : pendingRemove?.kind === "customization"
               ? `Remove ${pendingRemove.label}?`
-              : "Confirm removal"
+              : pendingRemove?.kind === "discard-draft"
+                ? "Discard saved local draft?"
+                : pendingRemove?.kind === "leave-editor"
+                  ? "Leave editor without saving?"
+                  : "Confirm action"
         }
         description={
           pendingRemove?.kind === "case"
             ? "This case entry has unsaved details that will be removed from this release note."
-            : "This customization package and its changelog entries will be removed from this release note."
+            : pendingRemove?.kind === "customization"
+              ? "This customization package and its changelog entries will be removed from this release note."
+              : pendingRemove?.kind === "discard-draft"
+                ? "This deletes your locally recovered draft from this browser."
+                : pendingRemove?.kind === "leave-editor"
+                  ? "You have unsaved work in the editor. Leaving now will discard unsaved changes."
+                  : ""
         }
-        details={pendingRemove?.label}
-        confirmLabel="Remove"
+        details={
+          pendingRemove && "label" in pendingRemove
+            ? pendingRemove.label
+            : undefined
+        }
+        confirmLabel={
+          pendingRemove?.kind === "discard-draft"
+            ? "Discard Draft"
+            : pendingRemove?.kind === "leave-editor"
+              ? "Leave Editor"
+              : "Remove"
+        }
         destructive
         onCancel={() => setPendingRemove(null)}
         onConfirm={() => {
@@ -1881,10 +1937,17 @@ function ReleaseNoteEditorForm({
             setCases((prev) =>
               prev.filter((_, i) => i !== pendingRemove.index)
             );
-          } else {
+          } else if (pendingRemove.kind === "customization") {
             setCustomizations((prev) =>
               prev.filter((_, i) => i !== pendingRemove.index)
             );
+          } else if (pendingRemove.kind === "discard-draft") {
+            clearLocalDraft();
+            toast("Local draft discarded", "info");
+          } else if (pendingRemove.kind === "leave-editor") {
+            setPendingRemove(null);
+            router.push(backHref);
+            return;
           }
           setPendingRemove(null);
         }}
