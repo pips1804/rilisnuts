@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   FileEdit,
   LogOut,
+  BookOpen,
 } from "lucide-react";
 import { fetchClientsWithCounts, fetchReleaseNotes } from "@/lib/queries";
 import { CommandSearch } from "@/components/search/CommandSearch";
@@ -131,6 +132,21 @@ function SidebarContent({
             <span className="flex items-center gap-2">
               <Settings className="h-3.5 w-3.5" />
               Admin & Master Data
+            </span>
+          </Link>
+
+          <Link
+            href="/guide"
+            onClick={onNavigate}
+            className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              pathname === "/guide"
+                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                : "text-[var(--fg-muted)] hover:bg-[var(--border)]/40 hover:text-[var(--fg)]"
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <BookOpen className="h-3.5 w-3.5" />
+              System Guide
             </span>
           </Link>
         </div>
@@ -361,6 +377,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Plus className="h-3.5 w-3.5" />
               New Note
+            </Link>
+
+            <Link
+              href="/guide"
+              className="pressable hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)] sm:inline-flex"
+              title="System Guide & Documentation"
+              aria-label="System Guide & Documentation"
+            >
+              <BookOpen className="h-4 w-4" />
             </Link>
 
             <Link

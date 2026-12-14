@@ -41,6 +41,283 @@ export function calculateHours(startTime: string, endTime: string): number {
   return Math.round(((endMins - startMins) / 60) * 100) / 100;
 }
 
+export const FIXED_DEV_ZOOM_ROW_ID = "fixed-dev-zoom";
+export const FIXED_LUNCH_ROW_ID = "fixed-lunch";
+
+/**
+ * Formats an HH:MM (24-hour) string as a 12-hour label (e.g. "08:30" -> "8:30 AM").
+ */
+export function formatTimeSlotLabel(hhmm: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!match) return hhmm;
+  const hour24 = Number(match[1]);
+  const minute = match[2];
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${minute} ${period}`;
+}
+
+export const JO_TIME_SLOT_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+}> = Array.from({ length: 48 }, (_, index) => {
+  const totalMinutes = index * 30;
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const mm = String(totalMinutes % 60).padStart(2, "0");
+  const value = `${hh}:${mm}`;
+  return { value, label: formatTimeSlotLabel(value) };
+});
+
+export function isFixedJORow(row: Pick<JORow, "id" | "isFixed">): boolean {
+  return Boolean(
+    row.isFixed ||
+      row.id === FIXED_DEV_ZOOM_ROW_ID ||
+      row.id === FIXED_LUNCH_ROW_ID
+  );
+}
+
+export function createFixedDailyJORows(): [JORow, JORow] {
+  return [
+    {
+      id: FIXED_DEV_ZOOM_ROW_ID,
+      included: true,
+      clientId: null,
+      clientName: "Internal",
+      serviceNature: "Internal",
+      serviceType: "Meeting",
+      workDescription: "Dev Zoom Meeting / Daily Sync",
+      startTime: "08:30",
+      endTime: "09:00",
+      hours: 0.5,
+      noteIds: [],
+      caseNumbers: [],
+      isFixed: true,
+    },
+    {
+      id: FIXED_LUNCH_ROW_ID,
+      included: false,
+      clientId: null,
+      clientName: "Internal",
+      serviceNature: "Internal",
+      serviceType: "Internal",
+      workDescription: "Lunch Break",
+      startTime: "12:00",
+      endTime: "13:00",
+      hours: 1,
+      noteIds: [],
+      caseNumbers: [],
+      isFixed: true,
+    },
+  ];
+}
+
+/**
+ * Ensures every daily JO table contains the fixed Dev Zoom (8:30-9:00) and
+ * Lunch (12:00-1:00) rows without overwriting user edits or row ordering.
+ */
+export function ensureFixedDailyJORows(rows: JORow[]): JORow[] {
+  const [defaultZoom, defaultLunch] = createFixedDailyJORows();
+  let hasZoom = false;
+  let hasLunch = false;
+
+  const normalized = rows.map((row) => {
+    const matchesZoom =
+      row.id === FIXED_DEV_ZOOM_ROW_ID ||
+      /dev\s*zoom/i.test(row.workDescription);
+    const matchesLunch =
+      row.id === FIXED_LUNCH_ROW_ID ||
+      /\blunch\b/i.test(row.workDescription);
+
+    if (matchesZoom) {
+      hasZoom = true;
+      return row.isFixed ? row : { ...row, isFixed: true };
+    }
+    if (matchesLunch) {
+      hasLunch = true;
+      return row.isFixed ? row : { ...row, isFixed: true };
+    }
+    return row;
+  });
+
+  const result = [...normalized];
+  if (!hasZoom) {
+    result.unshift(defaultZoom);
+  }
+  if (!hasLunch) {
+    result.push(defaultLunch);
+  }
+  return result;
+}
+
+/**
+ * Pure immutable row move for drag-and-drop or keyboard reordering.
+ */
+export function reorderJORows(
+  rows: JORow[],
+  fromIndex: number,
+  toIndex: number
+): JORow[] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= rows.length ||
+    toIndex >= rows.length
+  ) {
+    return rows;
+  }
+  const next = [...rows];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+export function isLunchJORow(
+  row: Pick<JORow, "id" | "workDescription">
+): boolean {
+  return (
+    row.id === FIXED_LUNCH_ROW_ID || /\blunch\b/i.test(row.workDescription)
+  );
+}
+
+export function getLunchWindow(rows: JORow[]): { start: string; end: string } {
+  const lunch = rows.find((r) => isLunchJORow(r));
+  if (
+    lunch &&
+    /^\d{2}:\d{2}$/.test(lunch.startTime) &&
+    /^\d{2}:\d{2}$/.test(lunch.endTime) &&
+    lunch.startTime < lunch.endTime
+  ) {
+    return { start: lunch.startTime, end: lunch.endTime };
+  }
+  return { start: "12:00", end: "13:00" };
+}
+
+/**
+ * Stably sorts JO rows chronologically by Start Time (then End Time),
+ * keeping rows without a Start Time in their relative order at the bottom.
+ */
+export function sortJORowsByTime(rows: JORow[]): JORow[] {
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const aHasStart = Boolean(a.row.startTime);
+      const bHasStart = Boolean(b.row.startTime);
+      if (aHasStart && !bHasStart) return -1;
+      if (!aHasStart && bHasStart) return 1;
+      if (!aHasStart && !bHasStart) return a.index - b.index;
+
+      const startCmp = a.row.startTime.localeCompare(b.row.startTime);
+      if (startCmp !== 0) return startCmp;
+
+      const aEnd = a.row.endTime || "99:99";
+      const bEnd = b.row.endTime || "99:99";
+      const endCmp = aEnd.localeCompare(bEnd);
+      if (endCmp !== 0) return endCmp;
+
+      return a.index - b.index;
+    })
+    .map(({ row }) => row);
+}
+
+/**
+ * Resolves overlaps with the Lunch Break window (e.g. 12:00-13:00):
+ * - Tasks spanning across Lunch split into morning (ending at lunchStart)
+ *   and afternoon continuation (starting at lunchEnd onwards).
+ * - Tasks starting inside Lunch shift to start at lunchEnd.
+ * - Tasks ending inside Lunch clamp to lunchStart.
+ * Then stably sorts all rows chronologically by Start Time.
+ */
+export function resolveLunchOverlapsAndSort(rows: JORow[]): {
+  rows: JORow[];
+  splitCount: number;
+  shiftedCount: number;
+} {
+  const { start: lunchStart, end: lunchEnd } = getLunchWindow(rows);
+  const usedIds = new Set(rows.map((r) => r.id));
+  const makeUniqueId = (base: string): string => {
+    let candidate = base;
+    let suffix = 2;
+    while (usedIds.has(candidate)) {
+      candidate = `${base}${suffix}`;
+      suffix++;
+    }
+    usedIds.add(candidate);
+    return candidate;
+  };
+
+  let splitCount = 0;
+  let shiftedCount = 0;
+  const resolved: JORow[] = [];
+
+  for (const row of rows) {
+    if (isLunchJORow(row) || !row.startTime) {
+      resolved.push(row);
+      continue;
+    }
+
+    // Case 1: Starts during Lunch (lunchStart <= startTime < lunchEnd)
+    if (row.startTime >= lunchStart && row.startTime < lunchEnd) {
+      const nextEnd = row.endTime && row.endTime > lunchEnd ? row.endTime : "";
+      resolved.push({
+        ...row,
+        startTime: lunchEnd,
+        endTime: nextEnd,
+        hours: nextEnd ? calculateHours(lunchEnd, nextEnd) : 0,
+      });
+      shiftedCount++;
+      continue;
+    }
+
+    // Case 2: Spans across Lunch (startTime < lunchStart && endTime > lunchEnd)
+    if (row.startTime < lunchStart && row.endTime && row.endTime > lunchEnd) {
+      resolved.push({
+        ...row,
+        endTime: lunchStart,
+        hours: calculateHours(row.startTime, lunchStart),
+      });
+      resolved.push({
+        ...row,
+        id: makeUniqueId(`${row.id}__pm`),
+        startTime: lunchEnd,
+        endTime: row.endTime,
+        hours: calculateHours(lunchEnd, row.endTime),
+        noteIds: [],
+        caseNumbers: [],
+        isFixed: false,
+        isLunchSplitContinuation: true,
+        splitParentId: row.id,
+      });
+      splitCount++;
+      continue;
+    }
+
+    // Case 3: Starts before Lunch and ends inside Lunch (lunchStart < endTime <= lunchEnd)
+    if (
+      row.startTime < lunchStart &&
+      row.endTime &&
+      row.endTime > lunchStart &&
+      row.endTime <= lunchEnd
+    ) {
+      resolved.push({
+        ...row,
+        endTime: lunchStart,
+        hours: calculateHours(row.startTime, lunchStart),
+      });
+      shiftedCount++;
+      continue;
+    }
+
+    resolved.push(row);
+  }
+
+  return {
+    rows: sortJORowsByTime(resolved),
+    splitCount,
+    shiftedCount,
+  };
+}
+
 function cleanFixSentence(fixes: string): string {
   const trimmed = fixes.trim().replace(/\s+/g, " ");
   if (!trimmed) return "";
@@ -165,9 +442,18 @@ export function buildJODescriptionBlock(
   if (includedRows.length === 0) return "";
 
   const notesById = new Map(notes.map((n) => [n.id, n]));
+  const includedIds = new Set(includedRows.map((r) => r.id));
   const sections: string[] = [];
 
   for (const row of includedRows) {
+    if (
+      row.isLunchSplitContinuation &&
+      row.splitParentId &&
+      includedIds.has(row.splitParentId)
+    ) {
+      continue;
+    }
+
     const rowNotes = row.noteIds
       .map((id) => notesById.get(id))
       .filter((n): n is ReleaseNoteFull => Boolean(n));

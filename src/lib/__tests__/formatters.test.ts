@@ -8,9 +8,16 @@ import {
   buildJODescriptionBlock,
   buildJORowsFromNotes,
   calculateHours,
+  ensureFixedDailyJORows,
+  FIXED_DEV_ZOOM_ROW_ID,
+  FIXED_LUNCH_ROW_ID,
   formatDateRangeAsCSV,
   formatDateRangeAsMarkdown,
   formatJORowsAsTSV,
+  formatTimeSlotLabel,
+  JO_TIME_SLOT_OPTIONS,
+  reorderJORows,
+  resolveLunchOverlapsAndSort,
 } from "../jo-formatter";
 import { parseCaseHeaderInput, parseLegacyReleaseNotes } from "../legacy-parser";
 import type { ReleaseNoteFull } from "../../types/app";
@@ -540,4 +547,224 @@ test("buildJORowsFromNotes preserves all Acumatica Service Nature and Service Ty
   assert.equal(rows[1].serviceType, "Meeting");
   assert.equal(rows[2].serviceNature, "Support");
   assert.equal(rows[2].serviceType, "Development");
+});
+
+test("JO_TIME_SLOT_OPTIONS has 48 30-minute slots and formatTimeSlotLabel formats 12h labels", () => {
+  assert.equal(JO_TIME_SLOT_OPTIONS.length, 48);
+  assert.equal(JO_TIME_SLOT_OPTIONS[0].value, "00:00");
+  assert.equal(JO_TIME_SLOT_OPTIONS[0].label, "12:00 AM");
+  assert.equal(JO_TIME_SLOT_OPTIONS[47].value, "23:30");
+  assert.equal(JO_TIME_SLOT_OPTIONS[47].label, "11:30 PM");
+
+  assert.equal(formatTimeSlotLabel("00:00"), "12:00 AM");
+  assert.equal(formatTimeSlotLabel("08:30"), "8:30 AM");
+  assert.equal(formatTimeSlotLabel("12:00"), "12:00 PM");
+  assert.equal(formatTimeSlotLabel("13:00"), "1:00 PM");
+  assert.equal(formatTimeSlotLabel("17:30"), "5:30 PM");
+});
+
+test("ensureFixedDailyJORows injects fixed Dev Zoom (8:30-9:00) & Lunch (12:00-1:00) rows idempotently", () => {
+  const initial = buildJORowsFromNotes([]);
+  const withFixed = ensureFixedDailyJORows(initial);
+  assert.equal(withFixed.length, 2);
+
+  const zoom = withFixed[0];
+  assert.equal(zoom.id, FIXED_DEV_ZOOM_ROW_ID);
+  assert.equal(zoom.startTime, "08:30");
+  assert.equal(zoom.endTime, "09:00");
+  assert.equal(zoom.hours, 0.5);
+  assert.equal(zoom.serviceNature, "Internal");
+  assert.equal(zoom.serviceType, "Meeting");
+  assert.equal(zoom.included, true);
+  assert.equal(zoom.isFixed, true);
+
+  const lunch = withFixed[1];
+  assert.equal(lunch.id, FIXED_LUNCH_ROW_ID);
+  assert.equal(lunch.startTime, "12:00");
+  assert.equal(lunch.endTime, "13:00");
+  assert.equal(lunch.hours, 1);
+  assert.equal(lunch.serviceNature, "Internal");
+  assert.equal(lunch.serviceType, "Internal");
+  assert.equal(lunch.included, false);
+  assert.equal(lunch.isFixed, true);
+
+  // Idempotent when called a second time
+  const twice = ensureFixedDailyJORows(withFixed);
+  assert.equal(twice.length, 2);
+});
+
+test("reorderJORows moves rows immutably and handles invalid indices safely", () => {
+  const rows = ensureFixedDailyJORows([
+    {
+      id: "client-1",
+      included: true,
+      clientId: "c1",
+      clientName: "OFC",
+      serviceNature: "Support",
+      serviceType: "Development",
+      workDescription: "Fix report",
+      startTime: "09:00",
+      endTime: "11:00",
+      hours: 2,
+      noteIds: ["n1"],
+      caseNumbers: ["CASE001"],
+    },
+  ]);
+
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    [FIXED_DEV_ZOOM_ROW_ID, "client-1", FIXED_LUNCH_ROW_ID]
+  );
+
+  // Move last item up to index 0
+  const movedUp = reorderJORows(rows, 2, 0);
+  assert.deepEqual(
+    movedUp.map((r) => r.id),
+    [FIXED_LUNCH_ROW_ID, FIXED_DEV_ZOOM_ROW_ID, "client-1"]
+  );
+  // Original array unchanged
+  assert.equal(rows[0].id, FIXED_DEV_ZOOM_ROW_ID);
+
+  // Move first item down to index 2
+  const movedDown = reorderJORows(movedUp, 0, 2);
+  assert.deepEqual(
+    movedDown.map((r) => r.id),
+    [FIXED_DEV_ZOOM_ROW_ID, "client-1", FIXED_LUNCH_ROW_ID]
+  );
+
+  // Out-of-bounds / no-op returns original reference
+  assert.equal(reorderJORows(rows, -1, 1), rows);
+  assert.equal(reorderJORows(rows, 0, 5), rows);
+  assert.equal(reorderJORows(rows, 1, 1), rows);
+});
+
+test("resolveLunchOverlapsAndSort splits tasks spanning Lunch, shifts overlaps, sorts chronologically, and avoids duplicating JO descriptions", () => {
+  const note: ReleaseNoteFull = {
+    id: "n-besterm",
+    client_id: "c-besterm",
+    acu_version: "2026R1",
+    release_date: "2026-12-14",
+    dev_name: "JP",
+    status: "published",
+    created_at: "",
+    updated_at: "",
+    client: {
+      id: "c-besterm",
+      name: "Besterm",
+      jo_client_name: "Besterm",
+      default_acu_version: "2026R1",
+      is_active: true,
+      created_at: "",
+      updated_at: "",
+      user_id: null,
+    },
+    clients: [
+      {
+        id: "c-besterm",
+        name: "Besterm",
+        jo_client_name: "Besterm",
+        default_acu_version: "2026R1",
+        is_active: true,
+        created_at: "",
+        updated_at: "",
+        user_id: null,
+      },
+    ],
+    instances: [],
+    cases: [
+      {
+        case_number: "CASE007934",
+        title: "Request to Update Net Price",
+        root_cause: "Old formula",
+        fixes: "Updated printout",
+        sort_order: 0,
+      },
+    ],
+    customizations: [],
+  };
+
+  // Scenario 1: Task 9:00 AM - 6:00 PM spans across Lunch (12:00 PM - 1:00 PM)
+  const initial = ensureFixedDailyJORows(
+    buildJORowsFromNotes([note]).map((r) => ({
+      ...r,
+      startTime: "09:00",
+      endTime: "18:00",
+      hours: 9,
+    }))
+  );
+  const res = resolveLunchOverlapsAndSort(initial);
+  assert.equal(res.splitCount, 1);
+  assert.equal(res.rows.length, 4);
+  assert.deepEqual(
+    res.rows.map((r) => [r.clientName, r.startTime, r.endTime, r.hours]),
+    [
+      ["Internal", "08:30", "09:00", 0.5],
+      ["Besterm", "09:00", "12:00", 3],
+      ["Internal", "12:00", "13:00", 1],
+      ["Besterm", "13:00", "18:00", 5],
+    ]
+  );
+  assert.equal(res.rows[3].isLunchSplitContinuation, true);
+  assert.equal(res.rows[3].splitParentId, res.rows[1].id);
+
+  // Idempotent on second pass
+  const res2 = resolveLunchOverlapsAndSort(res.rows);
+  assert.equal(res2.splitCount, 0);
+  assert.equal(res2.shiftedCount, 0);
+  assert.equal(res2.rows.length, 4);
+
+  // TSV keeps both morning and afternoon entries; JO description keeps Besterm once
+  const tsv = formatJORowsAsTSV(res.rows);
+  assert.equal(tsv.split("\n").length, 4); // header + Zoom + morning + afternoon (Lunch unchecked)
+  const desc = buildJODescriptionBlock(res.rows, [note]);
+  assert.equal(desc.match(/\[Besterm\]/g)?.length, 1);
+  assert.equal(desc.split("\n\n").length, 2); // Dev Zoom + single Besterm section
+
+  // Scenario 2: Task starting during Lunch (12:00 - 15:00) shifts to 13:00 - 15:00
+  const lunchStartTask = ensureFixedDailyJORows([
+    {
+      id: "c2",
+      included: true,
+      clientId: null,
+      clientName: "OFC",
+      serviceNature: "Support",
+      serviceType: "Development",
+      workDescription: "Fix report",
+      startTime: "12:00",
+      endTime: "15:00",
+      hours: 3,
+      noteIds: [],
+      caseNumbers: [],
+    },
+  ]);
+  const shiftedRes = resolveLunchOverlapsAndSort(lunchStartTask);
+  assert.equal(shiftedRes.shiftedCount, 1);
+  const ofcRow = shiftedRes.rows.find((r) => r.id === "c2");
+  assert.equal(ofcRow?.startTime, "13:00");
+  assert.equal(ofcRow?.endTime, "15:00");
+  assert.equal(ofcRow?.hours, 2);
+
+  // Scenario 3: Task ending inside Lunch (09:00 - 12:30) clamps to 09:00 - 12:00
+  const lunchEndTask = ensureFixedDailyJORows([
+    {
+      id: "c3",
+      included: true,
+      clientId: null,
+      clientName: "TW",
+      serviceNature: "Support",
+      serviceType: "Development",
+      workDescription: "Update tax",
+      startTime: "09:00",
+      endTime: "12:30",
+      hours: 3.5,
+      noteIds: [],
+      caseNumbers: [],
+    },
+  ]);
+  const clampedRes = resolveLunchOverlapsAndSort(lunchEndTask);
+  assert.equal(clampedRes.shiftedCount, 1);
+  const twRow = clampedRes.rows.find((r) => r.id === "c3");
+  assert.equal(twRow?.startTime, "09:00");
+  assert.equal(twRow?.endTime, "12:00");
+  assert.equal(twRow?.hours, 3);
 });

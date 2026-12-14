@@ -123,6 +123,9 @@ export interface JORow {
   hours: number;
   noteIds: string[];
   caseNumbers: string[];
+  isFixed?: boolean;
+  isLunchSplitContinuation?: boolean;
+  splitParentId?: string;
 }
 
 export interface ParsedLegacyCase {
