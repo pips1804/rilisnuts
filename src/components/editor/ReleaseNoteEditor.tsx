@@ -35,26 +35,93 @@ import {
 } from "@/lib/queries";
 import { formatGCDate, formatReleaseNoteForGC } from "@/lib/gc-formatter";
 import { parseCaseHeaderInput } from "@/lib/legacy-parser";
+import {
+  DEFAULT_FIXES_LABEL,
+  DEFAULT_ROOT_CAUSE_LABEL,
+  fixesLabelOf,
+  rootCauseLabelOf,
+  type FixesLabel,
+  type RootCauseLabel,
+} from "@/lib/case-labels";
 import { useAuth, useToast } from "@/components/Providers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingBadge } from "@/components/ui/LoadingState";
-import type {
-  AcumaticaVersionRow,
-  AppSettingsRow,
-  ChangelogEntry,
-  ClientWithInstances,
-  CustomizationUpdateItem,
-  DeveloperRow,
-  GCFormat,
-  NoteStatus,
-  ReleaseNoteCaseItem,
-  ReleaseNoteFull,
+import {
+  SERVICE_NATURE_OPTIONS,
+  SERVICE_TYPE_OPTIONS,
+  type AcumaticaVersionRow,
+  type AppSettingsRow,
+  type ChangelogEntry,
+  type ClientWithInstances,
+  type CustomizationUpdateItem,
+  type DeveloperRow,
+  type GCFormat,
+  type NoteStatus,
+  type ReleaseNoteCaseItem,
+  type ReleaseNoteFull,
 } from "@/types/app";
 
 interface CaseFormState extends ReleaseNoteCaseItem {
   _showReport?: boolean;
   _showNotes?: boolean;
   _showJoMeta?: boolean;
+}
+
+const ROOT_CAUSE_LABEL_OPTIONS: ReadonlyArray<{
+  value: RootCauseLabel;
+  short: string;
+}> = [
+  { value: "Root Cause", short: "Root Cause" },
+  { value: "Task Description", short: "Task Description" },
+  { value: "Root Cause / Task Description", short: "Both" },
+];
+
+const FIXES_LABEL_OPTIONS: ReadonlyArray<{ value: FixesLabel; short: string }> = [
+  { value: "Fixes", short: "Fixes" },
+  { value: "Solution", short: "Solution" },
+  { value: "Fixes / Solution", short: "Both" },
+];
+
+/** Compact segmented control used to pick the wording of a case section. */
+function FieldLabelPicker<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; short: string }>;
+  onChange: (next: T) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5"
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={opt.value}
+            onClick={() => onChange(opt.value)}
+            className={`pressable rounded-md px-2 py-0.5 text-[10px] font-medium transition-colors ${
+              active
+                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            }`}
+          >
+            {opt.short}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 interface CustomizationFormState {
@@ -75,7 +142,12 @@ function CaseDuplicateBanner({
   userId: string;
   caseNumber: string;
   excludeNoteId?: string;
-  onApplyFix: (rootCause: string, fixes: string) => void;
+  onApplyFix: (match: {
+    rootCause: string;
+    fixes: string;
+    rootCauseLabel?: string | null;
+    fixesLabel?: string | null;
+  }) => void;
 }) {
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const normalized = caseNumber.trim();
@@ -104,16 +176,16 @@ function CaseDuplicateBanner({
           on <span className="font-mono">{formatGCDate(latest.releaseDate)}</span>
         </p>
         <p className="mt-0.5 line-clamp-1 text-[11px] text-amber-700/90 dark:text-amber-300/90">
-          Fixes: {latest.fixes}
+          {fixesLabelOf({ fixes_label: latest.fixesLabel })}: {latest.fixes}
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         <button
           type="button"
-          onClick={() => onApplyFix(latest.rootCause, latest.fixes)}
+          onClick={() => onApplyFix(latest)}
           className="pressable rounded-md border border-amber-600/30 bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium text-[var(--fg)] hover:border-[var(--border-strong)]"
         >
-          Use Past RC & Fixes
+          Use Past Details
         </button>
         <Link
           href={`/notes/${latest.releaseNoteId}/edit`}
@@ -136,12 +208,20 @@ function CaseDuplicateBanner({
   );
 }
 
-function createEmptyCase(sortOrder: number): CaseFormState {
+function createEmptyCase(
+  sortOrder: number,
+  labels?: { root_cause_label?: string | null; fixes_label?: string | null }
+): CaseFormState {
   return {
     case_number: "",
     title: "",
     root_cause: "",
     fixes: "",
+    // New cases inherit the wording chosen on the previous case.
+    root_cause_label: labels
+      ? rootCauseLabelOf(labels)
+      : DEFAULT_ROOT_CAUSE_LABEL,
+    fixes_label: labels ? fixesLabelOf(labels) : DEFAULT_FIXES_LABEL,
     report_id: "",
     report_name: "",
     notes: "",
@@ -328,6 +408,8 @@ function ReleaseNoteEditorForm({
     existingNote && existingNote.cases.length > 0
       ? existingNote.cases.map((c, idx) => ({
           ...c,
+          root_cause_label: rootCauseLabelOf(c),
+          fixes_label: fixesLabelOf(c),
           sort_order: idx,
           _showReport: Boolean(c.report_id || c.report_name),
           _showNotes: Boolean(c.notes),
@@ -626,16 +708,16 @@ function ReleaseNoteEditorForm({
         errs[`case_${idx}_title`] = "Case title is required";
       }
       if (!c.root_cause.trim()) {
-        errs[`case_${idx}_root_cause`] = "Root Cause is strictly required";
+        errs[`case_${idx}_root_cause`] = `${rootCauseLabelOf(c)} is strictly required`;
       }
       if (!c.fixes.trim()) {
-        errs[`case_${idx}_fixes`] = "Fixes is strictly required";
+        errs[`case_${idx}_fixes`] = `${fixesLabelOf(c)} is strictly required`;
       }
     });
 
     setValidationErrors(errs);
     if (Object.keys(errs).length > 0) {
-      toast("Please fill all required fields (including Root Cause & Fixes).", "error");
+      toast("Please fill all required fields on every case.", "error");
       return false;
     }
     return true;
@@ -675,6 +757,8 @@ function ReleaseNoteEditorForm({
           title: c.title.trim(),
           root_cause: c.root_cause.trim(),
           fixes: c.fixes.trim(),
+          root_cause_label: rootCauseLabelOf(c),
+          fixes_label: fixesLabelOf(c),
           report_id: c.report_id?.trim() || null,
           report_name: c.report_name?.trim() || null,
           notes: c.notes?.trim() || null,
@@ -1159,7 +1243,7 @@ function ReleaseNoteEditorForm({
                           </span>
                         </div>
                         <p className="mt-1 break-words [overflow-wrap:anywhere] text-[var(--fg-muted)]">
-                          <strong>Fixes:</strong> {sc.fixes}
+                          <strong>{fixesLabelOf(sc)}:</strong> {sc.fixes}
                         </p>
                       </div>
                     ))}
@@ -1290,23 +1374,48 @@ function ReleaseNoteEditorForm({
                   userId={userId}
                   caseNumber={c.case_number}
                   excludeNoteId={noteId}
-                  onApplyFix={(rootCause, fixes) => {
-                    updateCase(idx, { root_cause: rootCause, fixes });
-                    toast("Applied past Root Cause & Fixes");
+                  onApplyFix={(match) => {
+                    updateCase(idx, {
+                      root_cause: match.rootCause,
+                      fixes: match.fixes,
+                      root_cause_label: rootCauseLabelOf({
+                        root_cause_label: match.rootCauseLabel,
+                      }),
+                      fixes_label: fixesLabelOf({ fixes_label: match.fixesLabel }),
+                    });
+                    toast("Applied past case details");
                   }}
                 />
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    Root Cause <span className="text-red-500">*</span>
-                  </label>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <label
+                      htmlFor={`case-${idx}-root-cause`}
+                      className="block text-xs font-medium"
+                    >
+                      {rootCauseLabelOf(c)} <span className="text-red-500">*</span>
+                    </label>
+                    <FieldLabelPicker
+                      value={rootCauseLabelOf(c)}
+                      options={ROOT_CAUSE_LABEL_OPTIONS}
+                      onChange={(next) => updateCase(idx, { root_cause_label: next })}
+                      ariaLabel={`Label for the first section of case ${idx + 1}`}
+                    />
+                  </div>
                   <textarea
+                    id={`case-${idx}-root-cause`}
                     rows={2}
                     value={c.root_cause}
                     onChange={(e) =>
                       updateCase(idx, { root_cause: e.target.value })
                     }
-                    placeholder="Describe why the issue happened..."
+                    placeholder={
+                      rootCauseLabelOf(c) === "Task Description"
+                        ? "Describe the requested task or change..."
+                        : rootCauseLabelOf(c) === "Root Cause"
+                          ? "Describe why the issue happened..."
+                          : "Describe the cause or the requested task..."
+                    }
                     className={`w-full rounded-lg border bg-[var(--surface)] p-3 text-xs focus:outline-none ${
                       validationErrors[`case_${idx}_root_cause`]
                         ? "border-red-500"
@@ -1322,14 +1431,30 @@ function ReleaseNoteEditorForm({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium">
-                    Fixes <span className="text-red-500">*</span>
-                  </label>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <label
+                      htmlFor={`case-${idx}-fixes`}
+                      className="block text-xs font-medium"
+                    >
+                      {fixesLabelOf(c)} <span className="text-red-500">*</span>
+                    </label>
+                    <FieldLabelPicker
+                      value={fixesLabelOf(c)}
+                      options={FIXES_LABEL_OPTIONS}
+                      onChange={(next) => updateCase(idx, { fixes_label: next })}
+                      ariaLabel={`Label for the second section of case ${idx + 1}`}
+                    />
+                  </div>
                   <textarea
+                    id={`case-${idx}-fixes`}
                     rows={2}
                     value={c.fixes}
                     onChange={(e) => updateCase(idx, { fixes: e.target.value })}
-                    placeholder="Describe the exact fix deployed..."
+                    placeholder={
+                      fixesLabelOf(c) === "Solution"
+                        ? "Describe the solution delivered..."
+                        : "Describe the exact fix deployed..."
+                    }
                     className={`w-full rounded-lg border bg-[var(--surface)] p-3 text-xs focus:outline-none ${
                       validationErrors[`case_${idx}_fixes`]
                         ? "border-red-500"
@@ -1538,9 +1663,11 @@ function ReleaseNoteEditorForm({
                         }
                         className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs"
                       >
-                        <option value="Support">Support</option>
-                        <option value="Consulting">Consulting</option>
-                        <option value="Internal">Internal</option>
+                        {SERVICE_NATURE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -1554,8 +1681,11 @@ function ReleaseNoteEditorForm({
                         }
                         className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs"
                       >
-                        <option value="Development">Development</option>
-                        <option value="Internal">Internal</option>
+                        {SERVICE_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1566,7 +1696,10 @@ function ReleaseNoteEditorForm({
             <button
               type="button"
               onClick={() =>
-                setCases((prev) => [...prev, createEmptyCase(prev.length)])
+                setCases((prev) => [
+                  ...prev,
+                  createEmptyCase(prev.length, prev[prev.length - 1]),
+                ])
               }
               className="pressable flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-strong)] py-2.5 text-xs font-medium text-[var(--fg-muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
             >

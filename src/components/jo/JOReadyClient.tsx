@@ -35,7 +35,13 @@ import { formatGCDate } from "@/lib/gc-formatter";
 import { useAuth, useToast } from "@/components/Providers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingBadge } from "@/components/ui/LoadingState";
-import type { JORow, ServiceNature, ServiceType } from "@/types/app";
+import {
+  SERVICE_NATURE_OPTIONS,
+  SERVICE_TYPE_OPTIONS,
+  type JORow,
+  type ServiceNature,
+  type ServiceType,
+} from "@/types/app";
 
 function getIsoOffset(daysOffset: number): string {
   const d = new Date();
@@ -228,7 +234,7 @@ export function JOReadyClient() {
           clientId: null,
           clientName: "Internal",
           serviceNature: "Internal",
-          serviceType: "Internal",
+          serviceType: "Meeting",
           workDescription: "Dev Zoom Meeting / Daily Sync",
           startTime: "09:00",
           endTime: "09:30",
@@ -663,7 +669,7 @@ export function JOReadyClient() {
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[860px] border-collapse text-left text-xs">
               <thead className="border-b border-[var(--border)] bg-[var(--surface)]">
                 <tr>
                   <th className="w-10 px-3 py-2.5 text-center font-mono text-[10px] uppercase text-[var(--fg-subtle)]">
@@ -672,7 +678,7 @@ export function JOReadyClient() {
                   <th className="w-32 px-2.5 py-2.5 font-mono text-[10px] uppercase text-[var(--fg-subtle)]">
                     Service Nature
                   </th>
-                  <th className="w-32 px-2.5 py-2.5 font-mono text-[10px] uppercase text-[var(--fg-subtle)]">
+                  <th className="w-40 px-2.5 py-2.5 font-mono text-[10px] uppercase text-[var(--fg-subtle)]">
                     Service Type
                   </th>
                   <th className="w-48 px-2.5 py-2.5 font-mono text-[10px] uppercase text-[var(--fg-subtle)]">
@@ -721,9 +727,11 @@ export function JOReadyClient() {
                         }
                         className="h-8 w-full rounded border border-[var(--border)] bg-[var(--surface)] px-2 text-xs"
                       >
-                        <option value="Support">Support</option>
-                        <option value="Consulting">Consulting</option>
-                        <option value="Internal">Internal</option>
+                        {SERVICE_NATURE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="px-2 py-2">
@@ -736,8 +744,11 @@ export function JOReadyClient() {
                         }
                         className="h-8 w-full rounded border border-[var(--border)] bg-[var(--surface)] px-2 text-xs"
                       >
-                        <option value="Development">Development</option>
-                        <option value="Internal">Internal</option>
+                        {SERVICE_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="px-2 py-2">

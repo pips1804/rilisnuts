@@ -5,6 +5,7 @@ import type {
   GCFormat,
   ReleaseNoteCaseItem,
 } from "@/types/app";
+import { fixesLabelOf, rootCauseLabelOf } from "@/lib/case-labels";
 
 export interface GCFormattableNote {
   clientName: string;
@@ -94,12 +95,14 @@ export function formatReleaseNoteForGC(
 
   for (const c of sortedCases) {
     lines.push("");
-    const caseHeader = [c.case_number.trim(), c.title.trim()].filter(Boolean).join(" - ");
+    const caseHeader = [wrapBold(c.case_number, format), c.title.trim()]
+      .filter(Boolean)
+      .join(" - ");
     if (caseHeader) {
       lines.push(caseHeader);
     }
-    lines.push(`${wrapBold("Root Cause:", format)} ${c.root_cause.trim()}`);
-    lines.push(`${wrapBold("Fixes:", format)} ${c.fixes.trim()}`);
+    lines.push(`${wrapBold(`${rootCauseLabelOf(c)}:`, format)} ${c.root_cause.trim()}`);
+    lines.push(`${wrapBold(`${fixesLabelOf(c)}:`, format)} ${c.fixes.trim()}`);
 
     if (c.report_id && c.report_id.trim()) {
       lines.push(`${wrapBold("Report ID:", format)} ${c.report_id.trim()}`);

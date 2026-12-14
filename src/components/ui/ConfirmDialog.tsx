@@ -1,7 +1,19 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, X } from "lucide-react";
+
+const noopSubscribe = () => () => {};
+
+/** True only on the client, after hydration (portals need document.body). */
+function useIsClient() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+}
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -41,7 +53,24 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, pending, onCancel]);
 
-  return (
+  // Prevent the page behind the dialog from scrolling while it is open.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  const isClient = useIsClient();
+  if (!isClient) return null;
+
+  // Render into document.body so the overlay is always centered on the
+  // viewport. Animated ancestors (e.g. `animate-fade-up` with a retained
+  // transform) otherwise become the containing block for `position: fixed`,
+  // pushing the dialog to the middle of a long page instead of the screen.
+  return createPortal(
     <div
       className={`motion-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] transition-all duration-200 ${
         open
@@ -134,6 +163,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

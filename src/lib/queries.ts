@@ -97,6 +97,8 @@ export async function searchSimilarCases(
     title: string;
     root_cause: string;
     fixes: string;
+    root_cause_label: string;
+    fixes_label: string;
     report_id: string | null;
     client_name: string;
     release_date: string;

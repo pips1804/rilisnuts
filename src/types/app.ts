@@ -12,8 +12,27 @@ export type NoteSnippetRow = Database["public"]["Tables"]["note_snippets"]["Row"
 
 export type GCFormat = "viber" | "markdown" | "plain";
 export type NoteStatus = "draft" | "published";
-export type ServiceNature = "Support" | "Consulting" | "Internal";
-export type ServiceType = "Development" | "Internal";
+export const SERVICE_NATURE_OPTIONS = [
+  "Consulting",
+  "Education",
+  "Support",
+  "Internal",
+  "Sales",
+] as const;
+
+export const SERVICE_TYPE_OPTIONS = [
+  "Installation",
+  "Training",
+  "Implementation",
+  "Development",
+  "On Site Support",
+  "Remote Support",
+  "Internal",
+  "Meeting",
+] as const;
+
+export type ServiceNature = (typeof SERVICE_NATURE_OPTIONS)[number];
+export type ServiceType = (typeof SERVICE_TYPE_OPTIONS)[number];
 
 export interface ChangelogEntry {
   version: string;
@@ -31,6 +50,10 @@ export interface ReleaseNoteCaseItem {
   title: string;
   root_cause: string;
   fixes: string;
+  /** "Root Cause" | "Task Description" | "Root Cause / Task Description" */
+  root_cause_label?: string | null;
+  /** "Fixes" | "Solution" | "Fixes / Solution" */
+  fixes_label?: string | null;
   report_id?: string | null;
   report_name?: string | null;
   notes?: string | null;
@@ -107,6 +130,8 @@ export interface ParsedLegacyCase {
   title: string;
   root_cause: string;
   fixes: string;
+  root_cause_label?: string;
+  fixes_label?: string;
   report_id?: string;
   report_name?: string;
   notes?: string;
@@ -137,6 +162,8 @@ export interface DuplicateCaseMatch {
   title: string;
   rootCause: string;
   fixes: string;
+  rootCauseLabel?: string | null;
+  fixesLabel?: string | null;
   releaseDate: string;
   clientNames: string[];
   instanceLabels: string[];

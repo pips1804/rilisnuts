@@ -1,23 +1,25 @@
 import { formatGCDate } from "@/lib/gc-formatter";
-import type {
-  JORow,
-  ReleaseNoteFull,
-  ServiceNature,
-  ServiceType,
+import {
+  SERVICE_NATURE_OPTIONS,
+  SERVICE_TYPE_OPTIONS,
+  type JORow,
+  type ReleaseNoteFull,
+  type ServiceNature,
+  type ServiceType,
 } from "@/types/app";
 
-const VALID_NATURES: ServiceNature[] = ["Support", "Consulting", "Internal"];
-const VALID_TYPES: ServiceType[] = ["Development", "Internal"];
-
 function normalizeNature(value?: string | null): ServiceNature {
-  if (value && VALID_NATURES.includes(value as ServiceNature)) {
+  if (
+    value &&
+    (SERVICE_NATURE_OPTIONS as readonly string[]).includes(value)
+  ) {
     return value as ServiceNature;
   }
   return "Support";
 }
 
 function normalizeType(value?: string | null): ServiceType {
-  if (value && VALID_TYPES.includes(value as ServiceType)) {
+  if (value && (SERVICE_TYPE_OPTIONS as readonly string[]).includes(value)) {
     return value as ServiceType;
   }
   return "Development";

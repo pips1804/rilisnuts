@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { fixesLabelOf, rootCauseLabelOf } from "@/lib/case-labels";
 import { LoadingBadge } from "@/components/ui/LoadingState";
 import {
   deleteReleaseNote,
@@ -1296,13 +1297,13 @@ export function DashboardClient() {
 
                     <div className="mt-3 grid gap-2.5 text-xs leading-relaxed">
                       <div className="min-w-0">
-                        <span className="micro-label mr-2">Root Cause</span>
+                        <span className="micro-label mr-2">{rootCauseLabelOf(c)}</span>
                         <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg-muted)]">
                           {c.root_cause}
                         </p>
                       </div>
                       <div className="min-w-0">
-                        <span className="micro-label mr-2">Fixes</span>
+                        <span className="micro-label mr-2">{fixesLabelOf(c)}</span>
                         <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[var(--fg)]">
                           {c.fixes}
                         </p>

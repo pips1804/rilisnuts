@@ -154,12 +154,17 @@ body {
   animation: rn-fade-out 160ms ease-in both;
 }
 
+/*
+ * `backwards` (not `both`) so the final transform is NOT retained after the
+ * animation ends. A retained transform turns the element into the containing
+ * block for `position: fixed` descendants (modals, overlays), mispositioning them.
+ */
 .animate-fade-up {
-  animation: rn-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rn-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-scale-in {
-  animation: rn-scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rn-scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-toast-in {

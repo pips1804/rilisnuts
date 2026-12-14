@@ -1,4 +1,8 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
+import {
+  normalizeFixesLabel,
+  normalizeRootCauseLabel,
+} from "@/lib/case-labels";
 import type { Json } from "@/types/database";
 import type {
   AcumaticaVersionRow,
@@ -46,6 +50,8 @@ interface RawReleaseNoteQueryRow {
     title: string;
     root_cause: string;
     fixes: string;
+    root_cause_label: string | null;
+    fixes_label: string | null;
     report_id: string | null;
     report_name: string | null;
     notes: string | null;
@@ -342,6 +348,8 @@ export async function saveReleaseNote(
     title: c.title.trim(),
     root_cause: c.root_cause.trim(),
     fixes: c.fixes.trim(),
+    root_cause_label: normalizeRootCauseLabel(c.root_cause_label),
+    fixes_label: normalizeFixesLabel(c.fixes_label),
     report_id: c.report_id?.trim() || null,
     report_name: c.report_name?.trim() || null,
     notes: c.notes?.trim() || null,
@@ -429,6 +437,8 @@ export async function searchSimilarCases(
     title: string;
     root_cause: string;
     fixes: string;
+    root_cause_label: string;
+    fixes_label: string;
     report_id: string | null;
     client_name: string;
     release_date: string;
@@ -449,7 +459,7 @@ export async function searchSimilarCases(
   const { data, error } = await supabase
     .from("release_note_cases")
     .select(
-      "id, release_note_id, case_number, title, root_cause, fixes, report_id, release_note:release_notes!inner(user_id, release_date, client:clients!release_notes_client_id_fkey!inner(name))"
+      "id, release_note_id, case_number, title, root_cause, fixes, root_cause_label, fixes_label, report_id, release_note:release_notes!inner(user_id, release_date, client:clients!release_notes_client_id_fkey!inner(name))"
     )
     .eq("release_note.user_id", userId)
     .or(
@@ -466,6 +476,8 @@ export async function searchSimilarCases(
     title: string;
     root_cause: string;
     fixes: string;
+    root_cause_label: string | null;
+    fixes_label: string | null;
     report_id: string | null;
     release_note: {
       release_date: string;
@@ -483,6 +495,8 @@ export async function searchSimilarCases(
       title: row.title,
       root_cause: row.root_cause,
       fixes: row.fixes,
+      root_cause_label: normalizeRootCauseLabel(row.root_cause_label),
+      fixes_label: normalizeFixesLabel(row.fixes_label),
       report_id: row.report_id,
       client_name: row.release_note?.client?.name ?? "Unknown",
       release_date: row.release_note?.release_date ?? "",
@@ -506,6 +520,8 @@ export async function findDuplicateCases(
         title,
         root_cause,
         fixes,
+        root_cause_label,
+        fixes_label,
         release_note_id,
         release_note:release_notes!inner(
           id,
@@ -528,6 +544,8 @@ export async function findDuplicateCases(
     title: string;
     root_cause: string;
     fixes: string;
+    root_cause_label: string | null;
+    fixes_label: string | null;
     release_note_id: string;
     release_note: {
       id: string;
@@ -576,6 +594,8 @@ export async function findDuplicateCases(
         title: row.title,
         rootCause: row.root_cause,
         fixes: row.fixes,
+        rootCauseLabel: normalizeRootCauseLabel(row.root_cause_label),
+        fixesLabel: normalizeFixesLabel(row.fixes_label),
         releaseDate: row.release_note?.release_date ?? "",
         clientNames,
         instanceLabels,

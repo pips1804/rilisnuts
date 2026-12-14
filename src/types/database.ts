@@ -259,12 +259,14 @@ export type Database = {
           case_number: string
           created_at: string
           fixes: string
+          fixes_label: string
           id: string
           notes: string | null
           release_note_id: string
           report_id: string | null
           report_name: string | null
           root_cause: string
+          root_cause_label: string
           service_nature: string | null
           service_type: string | null
           sort_order: number
@@ -275,12 +277,14 @@ export type Database = {
           case_number: string
           created_at?: string
           fixes: string
+          fixes_label?: string
           id?: string
           notes?: string | null
           release_note_id: string
           report_id?: string | null
           report_name?: string | null
           root_cause: string
+          root_cause_label?: string
           service_nature?: string | null
           service_type?: string | null
           sort_order?: number
@@ -290,12 +294,14 @@ export type Database = {
           case_number?: string
           created_at?: string
           fixes?: string
+          fixes_label?: string
           id?: string
           notes?: string | null
           release_note_id?: string
           report_id?: string | null
           report_name?: string | null
           root_cause?: string
+          root_cause_label?: string
           service_nature?: string | null
           service_type?: string | null
           sort_order?: number

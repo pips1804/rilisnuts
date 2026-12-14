@@ -55,7 +55,7 @@ test("formatReleaseNoteForGC renders exact Viber format and omits empty Report I
       "Release date: 12-11-2026",
       "Dev: *JP*",
       "",
-      "CASE008231 - PROD 26R1: ALPHALIST OF W/HOLDING TAX",
+      "*CASE008231* - PROD 26R1: ALPHALIST OF W/HOLDING TAX",
       '*Root Cause:* Outdated version of the Other Business Partner table causing error "Cannot resolve the table name: [OtherBP.OtherBusinessTable]"',
       "*Fixes:* Reload the Other Business Partner table",
       "*Report ID:* BR1601EY and BR1601ES",
@@ -97,6 +97,7 @@ test("formatReleaseNoteForGC renders exact Viber format and omits empty Report I
   );
 
   assert.ok(withoutReport.includes("**-Release Note-**"));
+  assert.ok(withoutReport.includes("**CASE009001** - FIX TAX RATE"));
   assert.ok(
     withoutReport.includes(
       "Instance: On Prem (https://tw-onprem.local/) and Sandbox (https://tw-sandbox.acumatica.com/)"
@@ -125,6 +126,7 @@ test("formatReleaseNoteForGC renders exact Viber format and omits empty Report I
     },
     "plain"
   );
+  assert.ok(plain.includes("CASE001 - TEST"));
   assert.ok(!plain.includes("*"));
 });
 
@@ -219,6 +221,68 @@ CASE008231 - PROD 26R1: ALPHALIST OF W/HOLDING TAX
   assert.equal(parsed[0].cases.length, 1);
   assert.equal(parsed[0].cases[0].case_number, "CASE008231");
   assert.equal(parsed[0].cases[0].report_id, "BR1601EY and BR1601ES");
+  assert.equal(parsed[0].warnings.length, 0);
+});
+
+test("custom section labels (Task Description / Solution / Both) round-trip through GC and parser", () => {
+  const gc = formatReleaseNoteForGC(
+    {
+      clientName: "Besterm",
+      acuVersion: "2026R1",
+      instances: [],
+      releaseDate: "2026-12-14",
+      devName: "JP",
+      cases: [
+        {
+          case_number: "CASE007934",
+          title: "Net Price per Piece on printouts",
+          root_cause: "Client requested net price per piece",
+          fixes: "Updated the Sales Quote printout",
+          root_cause_label: "Task Description",
+          fixes_label: "Solution",
+          sort_order: 0,
+        },
+        {
+          case_number: "CASE008003",
+          title: "Less Withholding Tax line",
+          root_cause: "Missing line",
+          fixes: "Added line",
+          root_cause_label: "Root Cause / Task Description",
+          fixes_label: "Fixes / Solution",
+          sort_order: 1,
+        },
+        {
+          case_number: "CASE008004",
+          title: "Default labels",
+          root_cause: "Cause",
+          fixes: "Fix",
+          root_cause_label: "bogus",
+          sort_order: 2,
+        },
+      ],
+    },
+    "viber"
+  );
+
+  assert.ok(gc.includes("*Task Description:* Client requested net price per piece"));
+  assert.ok(gc.includes("*Solution:* Updated the Sales Quote printout"));
+  assert.ok(gc.includes("*Root Cause / Task Description:* Missing line"));
+  assert.ok(gc.includes("*Fixes / Solution:* Added line"));
+  // Unknown / missing labels fall back to the defaults
+  assert.ok(gc.includes("*Root Cause:* Cause"));
+  assert.ok(gc.includes("*Fixes:* Fix"));
+
+  const parsed = parseLegacyReleaseNotes(gc);
+  assert.equal(parsed.length, 1);
+  const [a, b, c] = parsed[0].cases;
+  assert.equal(a.root_cause, "Client requested net price per piece");
+  assert.equal(a.root_cause_label, "Task Description");
+  assert.equal(a.fixes, "Updated the Sales Quote printout");
+  assert.equal(a.fixes_label, "Solution");
+  assert.equal(b.root_cause_label, "Root Cause / Task Description");
+  assert.equal(b.fixes_label, "Fixes / Solution");
+  assert.equal(c.root_cause_label, "Root Cause");
+  assert.equal(c.fixes_label, "Fixes");
   assert.equal(parsed[0].warnings.length, 0);
 });
 
@@ -408,4 +472,72 @@ test("formatDateRangeAsMarkdown and formatDateRangeAsCSV summarize date ranges s
   const csv = formatDateRangeAsCSV(sample);
   assert.ok(csv.includes('"FIX ""QUOTED"", REPORT"'));
   assert.ok(csv.includes("CASE008231"));
+});
+
+test("buildJORowsFromNotes preserves all Acumatica Service Nature and Service Type options and falls back cleanly", () => {
+  const mkNote = (
+    id: string,
+    clientId: string,
+    clientName: string,
+    serviceNature: string,
+    serviceType: string
+  ): ReleaseNoteFull => ({
+    id,
+    client_id: clientId,
+    acu_version: "2026R1",
+    release_date: "2026-12-14",
+    dev_name: "JP",
+    status: "published",
+    created_at: "",
+    updated_at: "",
+    client: {
+      id: clientId,
+      name: clientName,
+      jo_client_name: clientName,
+      default_acu_version: "2026R1",
+      is_active: true,
+      created_at: "",
+      updated_at: "",
+      user_id: null,
+    },
+    clients: [
+      {
+        id: clientId,
+        name: clientName,
+        jo_client_name: clientName,
+        default_acu_version: "2026R1",
+        is_active: true,
+        created_at: "",
+        updated_at: "",
+        user_id: null,
+      },
+    ],
+    instances: [],
+    cases: [
+      {
+        case_number: "CASE009100",
+        title: "Update report",
+        root_cause: "Cause",
+        fixes: "Updated report",
+        service_nature: serviceNature,
+        service_type: serviceType,
+        sort_order: 0,
+      },
+    ],
+    customizations: [],
+  });
+
+  const rows = buildJORowsFromNotes([
+    mkNote("n1", "c1", "Client A", "Education", "On Site Support"),
+    mkNote("n2", "c2", "Client B", "Sales", "Meeting"),
+    mkNote("n3", "c3", "Client C", "UnknownNature", "UnknownType"),
+  ]);
+
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].serviceNature, "Education");
+  assert.equal(rows[0].serviceType, "On Site Support");
+  assert.equal(rows[1].serviceNature, "Sales");
+  assert.equal(rows[1].serviceType, "Meeting");
+  assert.equal(rows[2].serviceNature, "Support");
+  assert.equal(rows[2].serviceType, "Development");
 });

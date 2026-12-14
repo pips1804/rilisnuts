@@ -531,6 +531,8 @@ export function AdminClient() {
             title: c.title,
             root_cause: c.root_cause || "Imported from legacy notepad",
             fixes: c.fixes || "See legacy note",
+            root_cause_label: c.root_cause_label,
+            fixes_label: c.fixes_label,
             report_id: c.report_id || null,
             report_name: c.report_name || null,
             notes: c.notes || null,

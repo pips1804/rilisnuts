@@ -80,10 +80,14 @@ export function parseLegacyReleaseNotes(rawText: string): ParsedLegacyNote[] {
     const flushCase = () => {
       if (currentCase) {
         if (!currentCase.root_cause.trim()) {
-          warnings.push(`Case ${currentCase.case_number} is missing Root Cause`);
+          warnings.push(
+            `Case ${currentCase.case_number} is missing ${currentCase.root_cause_label ?? "Root Cause"}`
+          );
         }
         if (!currentCase.fixes.trim()) {
-          warnings.push(`Case ${currentCase.case_number} is missing Fixes`);
+          warnings.push(
+            `Case ${currentCase.case_number} is missing ${currentCase.fixes_label ?? "Fixes"}`
+          );
         }
         cases.push(currentCase);
         currentCase = null;
@@ -212,13 +216,34 @@ export function parseLegacyReleaseNotes(rawText: string): ParsedLegacyNote[] {
       }
 
       if (currentCase) {
-        if (/^Root\s*Cause\s*:/i.test(cleanLine)) {
-          currentCase.root_cause = cleanLine.replace(/^Root\s*Cause\s*:/i, "").trim();
+        // Root Cause / Task Description (or both, e.g. "Root Cause / Task Description:")
+        const rcMatch =
+          /^(Root\s*Cause\s*\/\s*Task\s*Description|Task\s*Description|Root\s*Cause)\s*:/i.exec(
+            cleanLine
+          );
+        if (rcMatch) {
+          currentCase.root_cause = cleanLine.slice(rcMatch[0].length).trim();
+          const rcKey = rcMatch[1].toLowerCase().replace(/\s+/g, "");
+          currentCase.root_cause_label = rcKey.includes("/")
+            ? "Root Cause / Task Description"
+            : rcKey.startsWith("task")
+              ? "Task Description"
+              : "Root Cause";
           activeField = "root_cause";
           continue;
         }
-        if (/^Fix(?:es)?\s*:/i.test(cleanLine)) {
-          currentCase.fixes = cleanLine.replace(/^Fix(?:es)?\s*:/i, "").trim();
+        // Fixes / Solution (or both, e.g. "Fixes / Solution:")
+        const fxMatch = /^(Fix(?:es)?\s*\/\s*Solutions?|Solutions?|Fix(?:es)?)\s*:/i.exec(
+          cleanLine
+        );
+        if (fxMatch) {
+          currentCase.fixes = cleanLine.slice(fxMatch[0].length).trim();
+          const fxKey = fxMatch[1].toLowerCase().replace(/\s+/g, "");
+          currentCase.fixes_label = fxKey.includes("/")
+            ? "Fixes / Solution"
+            : fxKey.startsWith("solution")
+              ? "Solution"
+              : "Fixes";
           activeField = "fixes";
           continue;
         }

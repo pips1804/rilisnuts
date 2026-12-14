@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Copy, ArrowUpRight, X, FileText } from "lucide-react";
 import { fetchAppSettings, fetchReleaseNotes } from "@/lib/queries";
 import { formatGCDate, formatReleaseNoteForGC } from "@/lib/gc-formatter";
+import { fixesLabelOf, rootCauseLabelOf } from "@/lib/case-labels";
 import { useAuth, useToast } from "@/components/Providers";
 import { LoadingBadge, LoadingSpinner } from "@/components/ui/LoadingState";
 import type { GCFormat, ReleaseNoteFull } from "@/types/app";
@@ -256,11 +257,11 @@ export function CommandSearch({ open, onClose }: CommandSearchProps) {
                         )}
                       </div>
                       <p className="mt-1.5 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-muted)]">
-                        <span className="font-medium text-[var(--fg)]">Root Cause:</span>{" "}
+                        <span className="font-medium text-[var(--fg)]">{rootCauseLabelOf(c)}:</span>{" "}
                         {c.root_cause}
                       </p>
                       <p className="mt-0.5 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-muted)]">
-                        <span className="font-medium text-[var(--fg)]">Fixes:</span>{" "}
+                        <span className="font-medium text-[var(--fg)]">{fixesLabelOf(c)}:</span>{" "}
                         {c.fixes}
                       </p>
                     </div>
